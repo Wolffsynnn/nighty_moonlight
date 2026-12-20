@@ -8,6 +8,9 @@ const supabaseClient = (window.supabase && window.supabase.createClient)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
 
+// Exposition globale pour avatar.js / game.js
+window.supabaseClient = supabaseClient;
+
 const rand = (min, max) => Math.random() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 const pick = (arr) => arr[randInt(0, arr.length - 1)];
@@ -28,6 +31,7 @@ function showToast(message) {
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => toast.classList.remove("show"), 3000);
 }
+window.showToast = showToast;
 
 function genCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -185,6 +189,7 @@ function initApp() {
   const selectScreen = document.getElementById("select-screen");
   const lobbyScreen = document.getElementById("skyjo-lobby-screen");
   const waitingScreen = document.getElementById("waiting-room-screen");
+  const profileScreen = document.getElementById("profile-screen");
 
   const pseudoInput = document.getElementById("pseudo-input");
   const passwordInput = document.getElementById("password-input");
@@ -232,15 +237,27 @@ function initApp() {
   async function loadProfileAndEnter(user) {
     if (!supabaseClient) return;
 
-    const { data: profile, error } = await supabaseClient
+    let { data: profile, error } = await supabaseClient
       .from("profiles")
       .select("*")
       .eq("id", user.id)
       .single();
 
-    if (error) {
+    if (error && error.code === "PGRST116") {
+      // Profil manquant : on le crée
+      const pseudoMeta = user.user_metadata?.pseudo || pseudoInput.value.trim() || "Joueur";
+      const insertRes = await supabaseClient
+        .from("profiles")
+        .insert([{ id: user.id, pseudo: pseudoMeta, coins: 50, avatar: {}, owned_items: [] }])
+        .select()
+        .single();
+      profile = insertRes.data;
+      error = insertRes.error;
+    }
+
+    if (error || !profile) {
       console.error("Erreur chargement profil:", error);
-      showToast("Erreur chargement profil : " + error.message);
+      showToast("Erreur chargement profil : " + (error?.message || "inconnue"));
       return;
     }
 
@@ -411,174 +428,6 @@ function initApp() {
     }
   }
 
-    /* PROFIL & PERSONNALISATION */
-  const profileScreen = document.getElementById("profile-screen");
-  const profilePseudo = document.getElementById("profile-pseudo");
-  const profileCoinsVal = document.getElementById("profile-coins-val");
-  const profileAvatarPreview = document.getElementById("profile-avatar-preview");
-  const drawerContent = document.getElementById("drawer-content");
-  const btnBackProfile = document.getElementById("btn-back-profile");
-
-  function getOwnedIds() {
-    if (!Array.isArray(window.playerOwnedItems)) window.playerOwnedItems = [];
-    const defaults = AVATAR_ITEMS.filter((i) => i.defaultOwned).map((i) => i.id);
-    const merged = new Set([...defaults, ...window.playerOwnedItems]);
-    return Array.from(merged);
-  }
-
-  function isOwned(itemId) {
-    return getOwnedIds().includes(itemId);
-  }
-
-  function isEquipped(categoryKey, itemValue) {
-    const current = window.playerAvatar?.[categoryKey];
-    if (!itemValue) return !current;
-    if (typeof current === "string") return current === itemValue;
-    return JSON.stringify(current) === JSON.stringify(itemValue);
-  }
-
-  async function saveProfileToSupabase() {
-    if (!supabaseClient || !window.currentUser) return;
-    const { error } = await supabaseClient
-      .from("profiles")
-      .update({
-        coins: window.playerCoins ?? 50,
-        avatar: window.playerAvatar || {},
-        owned_items: getOwnedIds(),
-      })
-      .eq("id", window.currentUser.id);
-
-    if (error) {
-      console.error("Erreur sauvegarde profil:", error);
-      showToast("Erreur sauvegarde : " + error.message);
-    }
-  }
-
-  function refreshProfileUI() {
-    if (profilePseudo) profilePseudo.textContent = window.playerPseudo || "Joueur";
-    if (profileCoinsVal) profileCoinsVal.textContent = window.playerCoins ?? 50;
-    if (profileAvatarPreview && window.renderAvatarSVG) {
-      profileAvatarPreview.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
-    }
-  }
-
-  function renderDrawerCategories() {
-    drawerContent.innerHTML = `
-      <div class="drawer-header">
-        <div class="drawer-title">Personnalisation</div>
-      </div>
-      <div class="category-grid">
-        ${AVATAR_CATEGORIES.map(
-          (cat) => `
-          <button class="category-btn" data-cat="${cat.key}" type="button">
-            <span class="category-icon">${cat.icon}</span>
-            <span>${cat.label}</span>
-          </button>`
-        ).join("")}
-      </div>
-      <div class="account-actions">
-        <button id="btn-logout" class="btn-secondary" type="button">Se déconnecter</button>
-      </div>
-    `;
-
-    drawerContent.querySelectorAll(".category-btn").forEach((btn) => {
-      btn.addEventListener("click", () => renderDrawerCategoryItems(btn.dataset.cat));
-    });
-
-    const btnLogout = document.getElementById("btn-logout");
-    if (btnLogout) {
-      btnLogout.addEventListener("click", async () => {
-        if (supabaseClient) await supabaseClient.auth.signOut();
-        window.currentUser = null;
-        window.playerProfile = null;
-        profileScreen.classList.add("hidden");
-        introScreen.classList.remove("hidden");
-        showToast("Déconnecté !");
-      });
-    }
-  }
-
-  function renderDrawerCategoryItems(categoryKey) {
-    const cat = AVATAR_CATEGORIES.find((c) => c.key === categoryKey);
-    const items = AVATAR_ITEMS.filter((i) => i.category === categoryKey);
-
-    drawerContent.innerHTML = `
-      <div class="drawer-header">
-        <div class="drawer-title">${cat ? cat.label : "Objets"}</div>
-        <button id="btn-drawer-back" class="drawer-back-btn" type="button">← Catégories</button>
-      </div>
-      <div class="items-grid">
-        ${items.map((item) => {
-          const owned = isOwned(item.id);
-          const equipped = isEquipped(item.category, item.value);
-          let btnClass = "owned";
-          let btnLabel = "Possédé";
-
-          if (equipped) {
-            btnClass = "equipped";
-            btnLabel = "Équipé";
-          } else if (!owned) {
-            btnClass = "buy";
-            btnLabel = `Acheter 🪙 ${item.price}`;
-          }
-
-          return `
-            <div class="item-card" data-item-id="${item.id}">
-              <div class="item-preview">${window.renderItemPreview ? window.renderItemPreview(item) : ""}</div>
-              <div class="item-name">${escapeHtml(item.name)}</div>
-              <button class="item-action-btn ${btnClass}" type="button">${btnLabel}</button>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    const btnBack = document.getElementById("btn-drawer-back");
-    if (btnBack) btnBack.addEventListener("click", renderDrawerCategories);
-
-    drawerContent.querySelectorAll(".item-card").forEach((card) => {
-      const itemId = card.dataset.itemId;
-      const item = getItemById(itemId);
-      if (!item) return;
-
-      card.querySelector(".item-action-btn").addEventListener("click", async () => {
-        const owned = isOwned(item.id);
-
-        if (!owned) {
-          if ((window.playerCoins ?? 50) < item.price) {
-            showToast("Pas assez de pièces ! 🪙");
-            return;
-          }
-          window.playerCoins -= item.price;
-          window.playerOwnedItems = getOwnedIds();
-          window.playerOwnedItems.push(item.id);
-        }
-
-        window.playerAvatar = window.playerAvatar || {};
-        window.playerAvatar[item.category] = item.value;
-
-        refreshProfileUI();
-        updateLobbyAvatar();
-        await saveProfileToSupabase();
-        renderDrawerCategoryItems(categoryKey);
-      });
-    });
-  }
-
-  function openProfileScreen() {
-    refreshProfileUI();
-    renderDrawerCategories();
-    lobbyScreen.classList.add("hidden");
-    profileScreen.classList.remove("hidden");
-  }
-
-  if (btnBackProfile) {
-    btnBackProfile.addEventListener("click", () => {
-      profileScreen.classList.add("hidden");
-      lobbyScreen.classList.remove("hidden");
-      updateLobbyAvatar();
-    });
-  }
   if (btnPrev) btnPrev.addEventListener("click", () => goToCard(currentIndex - 1));
   if (btnNext) btnNext.addEventListener("click", () => goToCard(currentIndex + 1));
 
@@ -635,6 +484,183 @@ function initApp() {
   function openModal(el) { el && el.classList.remove("hidden"); }
   function closeModal(el) { el && el.classList.add("hidden"); }
 
+  /* ==========================================
+     PROFIL & PERSONNALISATION
+  ========================================== */
+  const profilePseudo = document.getElementById("profile-pseudo");
+  const profileCoinsVal = document.getElementById("profile-coins-val");
+  const profileAvatarPreview = document.getElementById("profile-avatar-preview");
+  const drawerContent = document.getElementById("drawer-content");
+  const btnBackProfile = document.getElementById("btn-back-profile");
+
+  function getOwnedIds() {
+    if (!Array.isArray(window.playerOwnedItems)) window.playerOwnedItems = [];
+    const itemsList = window.AVATAR_ITEMS || [];
+    const defaults = itemsList.filter((i) => i.defaultOwned).map((i) => i.id);
+    const merged = new Set([...defaults, ...window.playerOwnedItems]);
+    return Array.from(merged);
+  }
+
+  function isOwned(itemId) {
+    return getOwnedIds().includes(itemId);
+  }
+
+  function isEquipped(categoryKey, itemValue) {
+    const current = window.playerAvatar?.[categoryKey];
+    if (!itemValue) return !current;
+    if (typeof current === "string") return current === itemValue;
+    return JSON.stringify(current) === JSON.stringify(itemValue);
+  }
+
+  async function saveProfileToSupabase() {
+    if (!supabaseClient || !window.currentUser) return;
+    const { error } = await supabaseClient
+      .from("profiles")
+      .update({
+        coins: window.playerCoins ?? 50,
+        avatar: window.playerAvatar || {},
+        owned_items: getOwnedIds(),
+      })
+      .eq("id", window.currentUser.id);
+
+    if (error) {
+      console.error("Erreur sauvegarde profil:", error);
+      showToast("Erreur sauvegarde : " + error.message);
+    }
+  }
+
+  function refreshProfileUI() {
+    if (profilePseudo) profilePseudo.textContent = window.playerPseudo || "Joueur";
+    if (profileCoinsVal) profileCoinsVal.textContent = window.playerCoins ?? 50;
+    if (profileAvatarPreview && window.renderAvatarSVG) {
+      profileAvatarPreview.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
+    }
+  }
+
+  function renderDrawerCategories() {
+    if (!drawerContent) return;
+    const categories = window.AVATAR_CATEGORIES || [];
+
+    drawerContent.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title">Personnalisation</div>
+      </div>
+      <div class="category-grid">
+        ${categories.map(
+          (cat) => `
+          <button class="category-btn" data-cat="${cat.key}" type="button">
+            <span class="category-icon">${cat.icon}</span>
+            <span>${cat.label}</span>
+          </button>`
+        ).join("")}
+      </div>
+      <div class="account-actions">
+        <button id="btn-logout" class="btn-secondary" type="button">Se déconnecter</button>
+      </div>
+    `;
+
+    drawerContent.querySelectorAll(".category-btn").forEach((btn) => {
+      btn.addEventListener("click", () => renderDrawerCategoryItems(btn.dataset.cat));
+    });
+
+    const btnLogout = document.getElementById("btn-logout");
+    if (btnLogout) {
+      btnLogout.addEventListener("click", async () => {
+        if (supabaseClient) await supabaseClient.auth.signOut();
+        window.currentUser = null;
+        window.playerProfile = null;
+        profileScreen.classList.add("hidden");
+        introScreen.classList.remove("hidden");
+        showToast("Déconnecté !");
+      });
+    }
+  }
+
+  function renderDrawerCategoryItems(categoryKey) {
+    if (!drawerContent) return;
+    const categories = window.AVATAR_CATEGORIES || [];
+    const allItems = window.AVATAR_ITEMS || [];
+    const cat = categories.find((c) => c.key === categoryKey);
+    const items = allItems.filter((i) => i.category === categoryKey);
+
+    drawerContent.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title">${cat ? cat.label : "Objets"}</div>
+        <button id="btn-drawer-back" class="drawer-back-btn" type="button">← Catégories</button>
+      </div>
+      <div class="items-grid">
+        ${items.map((item) => {
+          const owned = isOwned(item.id);
+          const equipped = isEquipped(item.category, item.value);
+          let btnClass = "owned";
+          let btnLabel = "Possédé";
+
+          if (equipped) {
+            btnClass = "equipped";
+            btnLabel = "Équipé";
+          } else if (!owned) {
+            btnClass = "buy";
+            btnLabel = `Acheter 🪙 ${item.price}`;
+          }
+
+          return `
+            <div class="item-card" data-item-id="${item.id}">
+              <div class="item-preview">${window.renderItemPreview ? window.renderItemPreview(item) : ""}</div>
+              <div class="item-name">${escapeHtml(item.name)}</div>
+              <button class="item-action-btn ${btnClass}" type="button">${btnLabel}</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    const btnBack = document.getElementById("btn-drawer-back");
+    if (btnBack) btnBack.addEventListener("click", renderDrawerCategories);
+
+    drawerContent.querySelectorAll(".item-card").forEach((card) => {
+      const itemId = card.dataset.itemId;
+      const item = window.getItemById ? window.getItemById(itemId) : allItems.find((i) => i.id === itemId);
+      if (!item) return;
+
+      card.querySelector(".item-action-btn").addEventListener("click", async () => {
+        const owned = isOwned(item.id);
+
+        if (!owned) {
+          if ((window.playerCoins ?? 50) < item.price) {
+            showToast("Pas assez de pièces ! 🪙");
+            return;
+          }
+          window.playerCoins -= item.price;
+          window.playerOwnedItems = getOwnedIds();
+          window.playerOwnedItems.push(item.id);
+        }
+
+        window.playerAvatar = window.playerAvatar || {};
+        window.playerAvatar[item.category] = item.value;
+
+        refreshProfileUI();
+        updateLobbyAvatar();
+        await saveProfileToSupabase();
+        renderDrawerCategoryItems(categoryKey);
+      });
+    });
+  }
+
+  function openProfileScreen() {
+    refreshProfileUI();
+    renderDrawerCategories();
+    lobbyScreen.classList.add("hidden");
+    profileScreen.classList.remove("hidden");
+  }
+
+  if (btnBackProfile) {
+    btnBackProfile.addEventListener("click", () => {
+      profileScreen.classList.add("hidden");
+      lobbyScreen.classList.remove("hidden");
+      updateLobbyAvatar();
+    });
+  }
+
   document.querySelectorAll(".dock-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const action = btn.dataset.action;
@@ -643,7 +669,7 @@ function initApp() {
       } else if (action === "join") {
         renderJoinList(currentJoinTab);
         openModal(modalJoin);
-    } else if (action === "profile") {
+      } else if (action === "profile") {
         openProfileScreen();
       } else if (action === "help") {
         showToast("Aide Z-Skyjo (à venir)");
@@ -772,6 +798,7 @@ function initApp() {
           type: createType,
           is_private: createVisibility === "private",
           max_players: totalPlaces,
+          status: "waiting",
         }])
         .select()
         .single();
@@ -995,6 +1022,7 @@ function initApp() {
 
   function openWaitingRoom(room, asHost) {
     activeRoom = room;
+    window.currentRoom = room;
 
     const pseudo = window.playerPseudo || "Joueur";
     isHostInActiveRoom = (room.host === pseudo);
@@ -1013,8 +1041,11 @@ function initApp() {
 
     lobbyScreen.classList.add("hidden");
     waitingScreen.classList.remove("hidden");
-    window.currentRoom = room;
-    if (window.watchRoomForGameStart) window.watchRoomForGameStart(room);
+
+    // Prévenir game.js d'écouter le lancement de partie
+    if (window.watchRoomForGameStart) {
+      window.watchRoomForGameStart(room);
+    }
   }
 
   async function refreshWaitingPlayers() {
@@ -1098,11 +1129,6 @@ function initApp() {
       btnLaunchGame.classList.add("hidden");
       waitingHostNote.classList.remove("hidden");
     }
-    if (window.startSkyjoGame) {
-        window.startSkyjoGame(activeRoom);
-      } else {
-        showToast("Module de jeu non chargé");
-      }
   }
 
   const btnCopyCode = document.getElementById("btn-copy-code");
@@ -1138,8 +1164,11 @@ function initApp() {
         showToast("Seul l'hôte peut lancer la partie !");
         return;
       }
-      showToast("Lancement de la partie Z-Skyjo... (plateau à venir)");
-      console.log("Lancer la partie :", activeRoom);
+      if (window.startSkyjoGame) {
+        window.startSkyjoGame(activeRoom);
+      } else {
+        showToast("Module de jeu non chargé");
+      }
     });
   }
 
