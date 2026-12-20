@@ -332,38 +332,11 @@ document.querySelectorAll("[data-close-modal]").forEach((btn) => {
 /* ==========================================
    7. SALONS : SUPABASE + FALLBACK LOCAL
 ========================================== */
-let localRooms = [
-  {
-    id: "local-1",
-    code: "SKY-2048",
-    name: "La table du soir",
-    host: "Alex",
-    type: "Fun",
-    is_private: false,
-    max_players: 4,
-    players: [
-      { name: "Alex", is_bot: false, is_host: true },
-      { name: "Bot Mia", is_bot: true, is_host: false },
-    ],
-  },
-  {
-    id: "local-2",
-    code: "SKY-1234",
-    name: "Salon secret d'Alex",
-    host: "Alex",
-    type: "Fun",
-    is_private: true,
-    max_players: 3,
-    players: [
-      { name: "Alex", is_bot: false, is_host: true },
-      { name: "Bot Tom", is_bot: true, is_host: false },
-    ],
-  },
-];
+let localRooms = [];
 
 async function fetchRooms(isPrivate) {
   if (!supabaseClient) {
-    return localRooms.filter((r) => r.is_private === isPrivate);
+    return [];
   }
 
   const { data, error } = await supabaseClient
@@ -374,7 +347,7 @@ async function fetchRooms(isPrivate) {
 
   if (error) {
     console.error("Erreur Supabase fetchRooms:", error);
-    return localRooms.filter((r) => r.is_private === isPrivate);
+    return [];
   }
 
   return (data || []).map((r) => ({
