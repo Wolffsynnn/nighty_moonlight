@@ -1285,3 +1285,5 @@
     .slot-card { width: 130px; }
     .slot-card.empty { min-height: 165px; }
   }
+
+  .waiting-code-row.hidden { display: none; }

@@ -201,7 +201,7 @@
           <h2 id="waiting-room-name" class="waiting-room-name">Salon</h2>
           <span id="waiting-room-type" class="type-badge">Fun</span>
         </div>
-        <div class="waiting-code-row">
+        <div id="waiting-code-row" class="waiting-code-row">
           <span class="waiting-code-label">Code :</span>
           <span id="waiting-room-code" class="waiting-code">SKY-0000</span>
           <button id="btn-copy-code" class="copy-btn" type="button">Copier</button>
@@ -235,10 +235,10 @@
 
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Joueurs max</label>
+          <label class="form-label">Joueurs</label>
           <div class="stepper" id="create-max-players">
             <button type="button" class="step-btn" data-step="-1">−</button>
-            <span class="step-val" id="val-max-players">4</span>
+            <span class="step-val" id="val-max-players">2</span>
             <button type="button" class="step-btn" data-step="1">+</button>
           </div>
         </div>
@@ -247,12 +247,12 @@
           <label class="form-label">Bots</label>
           <div class="stepper" id="create-bots">
             <button type="button" class="step-btn" data-step="-1">−</button>
-            <span class="step-val" id="val-bots">1</span>
+            <span class="step-val" id="val-bots">0</span>
             <button type="button" class="step-btn" data-step="1">+</button>
           </div>
         </div>
       </div>
-      <div class="form-hint" id="create-players-hint">1 humain (toi) + 1 bot · 2/4 places</div>
+      <div class="form-hint" id="create-players-hint">2 joueurs + 0 bot · 2/4 places</div>
 
       <div class="form-group">
         <label class="form-label">Nom du salon</label>
@@ -303,6 +303,6 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>

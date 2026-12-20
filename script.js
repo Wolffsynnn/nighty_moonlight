@@ -8,6 +8,10 @@ const supabaseClient = (window.supabase && window.supabase.createClient)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
 
+if (!supabaseClient) {
+  console.error("Supabase non chargé !");
+}
+
 const rand = (min, max) => Math.random() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 const pick = (arr) => arr[randInt(0, arr.length - 1)];
@@ -26,7 +30,7 @@ function showToast(message) {
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+  window._toastTimer = setTimeout(() => toast.classList.remove("show"), 3000);
 }
 
 function genCode() {
@@ -330,12 +334,11 @@ document.querySelectorAll("[data-close-modal]").forEach((btn) => {
 });
 
 /* ==========================================
-   7. SALONS : SUPABASE + FALLBACK LOCAL
+   7. SALONS : SUPABASE UNIQUEMENT
 ========================================== */
-let localRooms = [];
-
 async function fetchRooms(isPrivate) {
   if (!supabaseClient) {
+    showToast("Supabase non chargé");
     return [];
   }
 
@@ -347,6 +350,7 @@ async function fetchRooms(isPrivate) {
 
   if (error) {
     console.error("Erreur Supabase fetchRooms:", error);
+    showToast("Erreur Supabase : " + error.message);
     return [];
   }
 
@@ -364,8 +368,8 @@ async function fetchRooms(isPrivate) {
    8. MODALE CRÉER : FORMULAIRE
 ========================================== */
 let createVisibility = "public";
-let createMaxPlayers = 4;
-let createBots = 1;
+let createHumans = 2;
+let createBots = 0;
 let createType = "Fun";
 
 const valMaxPlayers = document.getElementById("val-max-players");
@@ -373,15 +377,19 @@ const valBots = document.getElementById("val-bots");
 const createPlayersHint = document.getElementById("create-players-hint");
 
 function updateCreateHint() {
-  if (createBots > createMaxPlayers - 1) {
-    createBots = createMaxPlayers - 1;
-  }
-  valMaxPlayers.textContent = createMaxPlayers;
+  if (createHumans < 1) createHumans = 1;
+  if (createHumans > 4) createHumans = 4;
+
+  const maxBots = 4 - createHumans;
+  if (createBots > maxBots) createBots = maxBots;
+  if (createBots < 0) createBots = 0;
+
+  valMaxPlayers.textContent = createHumans;
   valBots.textContent = createBots;
 
-  const humans = createMaxPlayers - createBots;
+  const total = createHumans + createBots;
   createPlayersHint.textContent =
-    `${humans} humain${humans > 1 ? "s" : ""} (dont toi) + ${createBots} bot${createBots > 1 ? "s" : ""} · ${createMaxPlayers}/${createMaxPlayers} places`;
+    `${createHumans} joueur${createHumans > 1 ? "s" : ""} + ${createBots} bot${createBots > 1 ? "s" : ""} · ${total}/4 places`;
 }
 
 document.querySelectorAll("#create-visibility .seg-btn").forEach((btn) => {
@@ -403,7 +411,7 @@ document.querySelectorAll("#create-type .seg-btn").forEach((btn) => {
 document.querySelectorAll("#create-max-players .step-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const step = parseInt(btn.dataset.step, 10);
-    createMaxPlayers = Math.min(4, Math.max(2, createMaxPlayers + step));
+    createHumans += step;
     updateCreateHint();
   });
 });
@@ -411,7 +419,7 @@ document.querySelectorAll("#create-max-players .step-btn").forEach((btn) => {
 document.querySelectorAll("#create-bots .step-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const step = parseInt(btn.dataset.step, 10);
-    createBots = Math.min(createMaxPlayers - 1, Math.max(0, createBots + step));
+    createBots += step;
     updateCreateHint();
   });
 });
@@ -419,67 +427,72 @@ document.querySelectorAll("#create-bots .step-btn").forEach((btn) => {
 updateCreateHint();
 
 document.getElementById("btn-confirm-create").addEventListener("click", async () => {
+  if (!supabaseClient) {
+    showToast("Supabase non chargé");
+    return;
+  }
+
   const roomNameInput = document.getElementById("create-room-name");
   const hostName = window.playerPseudo || "Joueur";
   const name = roomNameInput.value.trim() || `Salon de ${hostName}`;
 
-  const players = [{ name: hostName, is_bot: false, is_host: true }];
-  const botNames = ["Bot Mia", "Bot Tom", "Bot Léa", "Bot Max"];
-
-  for (let i = 0; i < createBots; i++) {
-    players.push({ name: botNames[i % botNames.length], is_bot: true, is_host: false });
-  }
-
+  const totalPlaces = createHumans + createBots;
   const code = genCode();
-  let newRoom = null;
 
-  if (supabaseClient) {
-    const { data: insertedRoom, error } = await supabaseClient
-      .from("rooms")
-      .insert([{
-        name,
-        code,
-        host: hostName,
-        type: createType,
-        is_private: createVisibility === "private",
-        max_players: createMaxPlayers,
-      }])
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Erreur création salon:", error);
-      showToast("Erreur réseau, création en local");
-    } else {
-      const playersToInsert = players.map((p) => ({
-        room_id: insertedRoom.id,
-        name: p.name,
-        is_bot: p.is_bot,
-        is_host: p.is_host,
-      }));
-
-      await supabaseClient.from("room_players").insert(playersToInsert);
-
-      newRoom = {
-        ...insertedRoom,
-        players,
-      };
-    }
-  }
-
-  if (!newRoom) {
-    newRoom = {
-      id: "local-" + Date.now(),
-      code,
+  const { data: insertedRoom, error } = await supabaseClient
+    .from("rooms")
+    .insert([{
       name,
+      code,
       host: hostName,
       type: createType,
       is_private: createVisibility === "private",
-      max_players: createMaxPlayers,
-      players,
-    };
-    localRooms.unshift(newRoom);
+      max_players: totalPlaces,
+    }])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Erreur création salon:", error);
+    showToast("Erreur Supabase : " + error.message);
+    return;
   }
+
+  const playersToInsert = [{
+    room_id: insertedRoom.id,
+    name: hostName,
+    is_bot: false,
+    is_host: true,
+  }];
+
+  const botNames = ["Bot Mia", "Bot Tom", "Bot Léa"];
+  for (let i = 0; i < createBots; i++) {
+    playersToInsert.push({
+      room_id: insertedRoom.id,
+      name: botNames[i % botNames.length],
+      is_bot: true,
+      is_host: false,
+    });
+  }
+
+  const { error: playersError } = await supabaseClient
+    .from("room_players")
+    .insert(playersToInsert);
+
+  if (playersError) {
+    console.error("Erreur ajout joueurs:", playersError);
+    showToast("Erreur Supabase joueurs : " + playersError.message);
+    return;
+  }
+
+  const newRoom = {
+    ...insertedRoom,
+    players: playersToInsert.map((p) => ({
+      name: p.name,
+      is_bot: p.is_bot,
+      is_host: p.is_host,
+    })),
+  };
 
   closeModal(modalCreate);
   roomNameInput.value = "";
@@ -601,23 +614,28 @@ document.getElementById("btn-validate-private-code").addEventListener("click", a
 });
 
 async function joinRoom(room) {
+  if (!supabaseClient) {
+    showToast("Supabase non chargé");
+    return;
+  }
+
   const pseudo = window.playerPseudo || "Joueur";
   const alreadyIn = room.players.some((p) => !p.is_bot && p.name === pseudo);
 
   if (!alreadyIn) {
-    if (supabaseClient && !room.id.startsWith("local-")) {
-      const { error } = await supabaseClient.from("room_players").insert([{
-        room_id: room.id,
-        name: pseudo,
-        is_bot: false,
-        is_host: false,
-      }]);
-      if (error) {
-        console.error("Erreur joinRoom:", error);
-        showToast("Erreur pour rejoindre le salon");
-        return;
-      }
+    const { error } = await supabaseClient.from("room_players").insert([{
+      room_id: room.id,
+      name: pseudo,
+      is_bot: false,
+      is_host: false,
+    }]);
+
+    if (error) {
+      console.error("Erreur joinRoom:", error);
+      showToast("Erreur Supabase : " + error.message);
+      return;
     }
+
     room.players.push({ name: pseudo, is_bot: false, is_host: false });
   }
 
@@ -634,6 +652,7 @@ let activeChannel = null;
 
 const waitingRoomName = document.getElementById("waiting-room-name");
 const waitingRoomType = document.getElementById("waiting-room-type");
+const waitingCodeRow = document.getElementById("waiting-code-row");
 const waitingRoomCode = document.getElementById("waiting-room-code");
 const waitingSlots = document.getElementById("waiting-slots");
 const btnLaunchGame = document.getElementById("btn-launch-game");
@@ -663,7 +682,12 @@ function openWaitingRoom(room, asHost) {
 
   waitingRoomName.textContent = room.name;
   waitingRoomType.textContent = room.type;
-  waitingRoomCode.textContent = room.code;
+  waitingRoomCode.textContent = room.code || "";
+
+  // Code de salon affiché uniquement pour les parties privées
+  if (waitingCodeRow) {
+    waitingCodeRow.classList.toggle("hidden", !room.is_private);
+  }
 
   renderWaitingSlots();
   updateWaitingControls();
@@ -675,7 +699,7 @@ function openWaitingRoom(room, asHost) {
 
 async function refreshWaitingPlayers() {
   if (!activeRoom) return;
-  if (supabaseClient && !activeRoom.id.startsWith("local-")) {
+  if (supabaseClient) {
     const { data, error } = await supabaseClient
       .from("room_players")
       .select("*")
@@ -698,7 +722,7 @@ function subscribeToRoom(room) {
     supabaseClient && supabaseClient.removeChannel(activeChannel);
     activeChannel = null;
   }
-  if (!supabaseClient || room.id.startsWith("local-")) return;
+  if (!supabaseClient) return;
 
   activeChannel = supabaseClient
     .channel(`room-players-${room.id}`)
