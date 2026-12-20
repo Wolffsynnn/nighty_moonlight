@@ -22,25 +22,46 @@
     </div>
   </section>
 
-  <!-- ============ 2. ÉCRAN PSEUDO ============ -->
-  <section id="pseudo-screen" class="screen pseudo-screen hidden">
-    <div class="pseudo-content">
-      <h1 class="pseudo-title">ZERA</h1>
-      <p class="pseudo-subtitle">simple games with no registration required</p>
-
-      <input
-        id="pseudo-input"
-        class="pseudo-input"
-        type="text"
-        maxlength="16"
-        placeholder="Ton pseudo..."
-        autocomplete="off"
-      />
-      <div id="pseudo-error" class="pseudo-error">Choisis un pseudo pour jouer !</div>
-
-      <button id="btn-play" class="btn-pill" type="button">Jouer</button>
-    </div>
-  </section>
+    <!-- ============ 2. ÉCRAN COMPTE (CONNEXION / INSCRIPTION) ============ -->
+    <section id="pseudo-screen" class="screen pseudo-screen hidden">
+        <div class="pseudo-content">
+          <h1 class="pseudo-title">ZERA</h1>
+          <p class="pseudo-subtitle">simple games with no registration required</p>
+    
+          <div class="auth-tabs" id="auth-tabs">
+            <button type="button" class="auth-tab active" data-tab="login">Connexion</button>
+            <button type="button" class="auth-tab" data-tab="signup">Inscription</button>
+          </div>
+    
+          <input
+            id="pseudo-input"
+            class="pseudo-input"
+            type="text"
+            maxlength="16"
+            placeholder="Ton pseudo..."
+            autocomplete="username"
+          />
+          <input
+            id="password-input"
+            class="pseudo-input"
+            type="password"
+            maxlength="32"
+            placeholder="Mot de passe (4 caractères min.)"
+            autocomplete="current-password"
+          />
+          <input
+            id="password-confirm-input"
+            class="pseudo-input hidden"
+            type="password"
+            maxlength="32"
+            placeholder="Confirmer le mot de passe"
+            autocomplete="new-password"
+          />
+          <div id="pseudo-error" class="pseudo-error">Erreur</div>
+    
+          <button id="btn-play" class="btn-pill" type="button">Se connecter</button>
+        </div>
+      </section>
 
   <!-- ============ 3. ÉCRAN SÉLECTION DE JEU ============ -->
   <section id="select-screen" class="screen select-screen hidden">
@@ -115,31 +136,13 @@
     </header>
 
     <main class="lobby-center">
-      <div class="buddy-wrapper">
-        <div class="buddy-sway">
-          <svg class="buddy-svg" viewBox="0 0 200 240" width="190" height="228" fill="none">
-            <path d="M100 24 C126 23, 143 43, 142 68 C141 93, 124 110, 99 110 C75 110, 57 92, 58 67 C59 43, 76 25, 100 24 Z"
-                  fill="#fffdf8" stroke="#222a35" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M92 25 C95 18, 103 18, 107 26" stroke="#222a35" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="84" cy="64" r="4.2" fill="#222a35"/>
-            <circle cx="115" cy="65" r="4.2" fill="#222a35"/>
-            <path d="M86 81 C93 89, 105 89, 113 81" stroke="#222a35" stroke-width="3.8" stroke-linecap="round"/>
-            <ellipse cx="74" cy="75" rx="6" ry="3.5" fill="#f7a8b8" opacity="0.55"/>
-            <ellipse cx="125" cy="76" rx="6" ry="3.5" fill="#f7a8b8" opacity="0.55"/>
-            <path d="M100 110 C99 125, 100 140, 100 156" stroke="#222a35" stroke-width="5" stroke-linecap="round"/>
-            <path d="M100 128 C82 136, 69 151, 65 168" stroke="#222a35" stroke-width="4.6" stroke-linecap="round"/>
-            <path d="M100 128 C118 136, 131 151, 135 168" stroke="#222a35" stroke-width="4.6" stroke-linecap="round"/>
-            <circle cx="64" cy="170" r="4" fill="#fffdf8" stroke="#222a35" stroke-width="3"/>
-            <circle cx="136" cy="170" r="4" fill="#fffdf8" stroke="#222a35" stroke-width="3"/>
-            <path d="M100 156 C94 177, 88 195, 84 214" stroke="#222a35" stroke-width="4.8" stroke-linecap="round"/>
-            <path d="M100 156 C106 177, 112 195, 116 214" stroke="#222a35" stroke-width="4.8" stroke-linecap="round"/>
-            <path d="M84 214 C78 216, 74 218, 72 220" stroke="#222a35" stroke-width="4.4" stroke-linecap="round"/>
-            <path d="M116 214 C122 216, 126 218, 128 220" stroke="#222a35" stroke-width="4.4" stroke-linecap="round"/>
-          </svg>
+        <div class="buddy-wrapper">
+          <div class="buddy-sway">
+            <div id="lobby-avatar" class="buddy-svg"></div>
+          </div>
+          <div class="buddy-shadow"></div>
         </div>
-        <div class="buddy-shadow"></div>
-      </div>
-    </main>
+      </main>
 
     <nav class="lobby-dock" aria-label="Actions Z-Skyjo">
       <button class="dock-btn" type="button" data-action="create">
@@ -300,9 +303,101 @@
     </div>
   </div>
 
+    <!-- ============ 6. ÉCRAN PROFIL & PERSONNALISATION ============ -->
+    <section id="profile-screen" class="screen profile-screen hidden">
+        <div class="profile-top">
+          <button id="btn-back-profile" class="back-btn" type="button" aria-label="Retour">
+            <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+              <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+            </svg>
+          </button>
+          <div class="profile-user-info">
+            <span id="profile-pseudo" class="profile-pseudo">Joueur</span>
+            <span class="profile-coins">🪙 <span id="profile-coins-val">50</span></span>
+          </div>
+        </div>
+    
+        <main class="profile-center">
+          <div class="profile-avatar-wrapper">
+            <div id="profile-avatar-preview" class="profile-avatar-preview"></div>
+            <div class="buddy-shadow"></div>
+          </div>
+        </main>
+    
+        <div id="profile-drawer" class="profile-drawer">
+          <div class="drawer-handle"></div>
+          <div id="drawer-content" class="drawer-content"></div>
+        </div>
+      </section>
+
+        <!-- ============ 7. PLATEAU DE JEU Z-SKYJO ============ -->
+  <section id="game-screen" class="screen game-screen hidden">
+    <div class="game-topbar">
+      <button id="btn-leave-game" class="back-btn" type="button" aria-label="Quitter la partie">
+        <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
+      <div class="game-status-bar">
+        <span id="game-message" class="game-message">Chargement...</span>
+      </div>
+    </div>
+
+    <div class="game-table">
+      <!-- Adversaire (haut) -->
+      <div id="game-opponent-zone" class="game-player-zone opponent-zone">
+        <div class="zone-header">
+          <span id="opponent-name" class="zone-name">Adversaire</span>
+          <span id="opponent-score" class="zone-score">0 pts</span>
+        </div>
+        <div id="opponent-grid" class="skyjo-grid small-grid"></div>
+      </div>
+
+      <!-- Centre : Pioche + Défausse -->
+      <div class="game-center-zone">
+        <div class="center-pile">
+          <div class="pile-label">Pioche</div>
+          <div id="game-deck" class="skyjo-card deck-card" title="Piocher"></div>
+        </div>
+
+        <div class="center-drawn-zone">
+          <div id="game-drawn-card" class="skyjo-card drawn-card hidden"></div>
+          <button id="btn-discard-drawn" class="btn-small btn-secondary hidden" type="button">Jeter</button>
+        </div>
+
+        <div class="center-pile">
+          <div class="pile-label">Défausse</div>
+          <div id="game-discard" class="skyjo-card discard-card" title="Prendre la défausse"></div>
+        </div>
+      </div>
+
+      <!-- Toi (bas) -->
+      <div id="game-player-zone" class="game-player-zone my-zone">
+        <div class="zone-header">
+          <span id="my-game-name" class="zone-name">Toi</span>
+          <span id="my-game-score" class="zone-score">0 pts</span>
+        </div>
+        <div id="my-grid" class="skyjo-grid"></div>
+      </div>
+    </div>
+
+    <!-- Overlay fin de manche / fin de partie -->
+    <div id="game-round-overlay" class="modal-overlay hidden">
+      <div class="modal-card modal-card-small">
+        <h3 id="round-overlay-title" class="modal-title">Fin de la manche</h3>
+        <div id="round-overlay-content" class="round-overlay-content"></div>
+        <button id="btn-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="./script.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="avatar.js"></script>
+  <script src="script.js"></script>
+  <script src="game.js"></script>
 </body>
 </html>

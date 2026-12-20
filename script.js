@@ -36,8 +36,25 @@ function genCode() {
   return `SKY-${s}`;
 }
 
+function pseudoToEmail(pseudo) {
+  const clean = String(pseudo)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, "");
+  return `${clean}@zera.local`;
+}
+
+function translateAuthError(message) {
+  const m = String(message || "").toLowerCase();
+  if (m.includes("invalid login credentials")) return "Pseudo ou mot de passe incorrect.";
+  if (m.includes("already registered") || m.includes("already exists")) return "Ce pseudo est déjà pris.";
+  if (m.includes("password should be")) return "Le mot de passe doit faire au moins 4 caractères.";
+  if (m.includes("unable to validate email") || m.includes("invalid email")) return "Pseudo invalide (utilise lettres/chiffres).";
+  return message || "Erreur de connexion.";
+}
+
 /* ==========================================
-   1. CARTES SKYJO
+   1. CARTES SKYJO (COULEURS OFFICIELLES)
 ========================================== */
 const SKYJO_CARDS = [
   { val: "-2", color: "#9f7aea" },
@@ -151,16 +168,16 @@ function buildSkyjoBackground() {
 }
 
 /* ==========================================
-   3. TOUT LE RESTE DANS initApp()
+   3. initApp()
 ========================================== */
 function initApp() {
-  // Sécurité : si on n'est pas sur notre page ZERA, on ne fait rien
   const btnJoin = document.getElementById("btn-join");
   if (!btnJoin) {
     console.warn("index.html ZERA non détecté (bouton #btn-join absent).");
     return;
   }
 
+  window.playerAvatar = window.playerAvatar || {};
   buildCardsBackground();
 
   const introScreen = document.getElementById("intro-screen");
@@ -170,8 +187,33 @@ function initApp() {
   const waitingScreen = document.getElementById("waiting-room-screen");
 
   const pseudoInput = document.getElementById("pseudo-input");
+  const passwordInput = document.getElementById("password-input");
+  const passwordConfirmInput = document.getElementById("password-confirm-input");
   const pseudoError = document.getElementById("pseudo-error");
   const btnPlay = document.getElementById("btn-play");
+
+  let authTab = "login";
+
+  const authTabs = document.querySelectorAll("#auth-tabs .auth-tab");
+  authTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      authTabs.forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      authTab = tab.dataset.tab;
+
+      if (authTab === "signup") {
+        passwordConfirmInput.classList.remove("hidden");
+        btnPlay.textContent = "Créer mon compte";
+        passwordInput.setAttribute("autocomplete", "new-password");
+      } else {
+        passwordConfirmInput.classList.add("hidden");
+        btnPlay.textContent = "Se connecter";
+        passwordInput.setAttribute("autocomplete", "current-password");
+      }
+
+      pseudoError.classList.remove("visible");
+    });
+  });
 
   btnJoin.addEventListener("click", () => {
     introScreen.classList.add("hidden");
@@ -179,31 +221,124 @@ function initApp() {
     setTimeout(() => pseudoInput && pseudoInput.focus(), 350);
   });
 
-  if (pseudoInput) {
-    pseudoInput.addEventListener("input", () => {
-      pseudoInput.classList.remove("shake");
+  [pseudoInput, passwordInput, passwordConfirmInput].forEach((inp) => {
+    if (!inp) return;
+    inp.addEventListener("input", () => {
+      inp.classList.remove("shake");
       pseudoError.classList.remove("visible");
     });
+  });
+
+  async function loadProfileAndEnter(user) {
+    if (!supabaseClient) return;
+
+    const { data: profile, error } = await supabaseClient
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single();
+
+    if (error) {
+      console.error("Erreur chargement profil:", error);
+      showToast("Erreur chargement profil : " + error.message);
+      return;
+    }
+
+    window.currentUser = user;
+    window.playerProfile = profile;
+    window.playerPseudo = profile.pseudo || user.user_metadata?.pseudo || "Joueur";
+    window.playerCoins = profile.coins ?? 50;
+    window.playerAvatar = profile.avatar || {};
+    window.playerOwnedItems = profile.owned_items || [];
+    window.playerQuests = profile.quests || {};
+
+    pseudoScreen.classList.add("zoom-out");
+
+    setTimeout(() => {
+      pseudoScreen.classList.add("hidden");
+      pseudoScreen.classList.remove("zoom-out");
+      selectScreen.classList.remove("hidden");
+      initCarousel();
+    }, 420);
   }
 
   if (btnPlay) {
-    btnPlay.addEventListener("click", () => {
+    btnPlay.addEventListener("click", async () => {
+      if (!supabaseClient) {
+        showToast("Supabase non chargé");
+        return;
+      }
+
       const pseudo = pseudoInput.value.trim();
-      if (pseudo.length === 0) {
+      const password = passwordInput.value;
+      const confirm = passwordConfirmInput.value;
+
+      if (pseudo.length < 3) {
         pseudoInput.classList.add("shake");
+        pseudoError.textContent = "Le pseudo doit faire au moins 3 caractères.";
         pseudoError.classList.add("visible");
         return;
       }
 
-      window.playerPseudo = pseudo;
-      pseudoScreen.classList.add("zoom-out");
+      if (password.length < 4) {
+        passwordInput.classList.add("shake");
+        pseudoError.textContent = "Le mot de passe doit faire au moins 4 caractères.";
+        pseudoError.classList.add("visible");
+        return;
+      }
 
-      setTimeout(() => {
-        pseudoScreen.classList.add("hidden");
-        pseudoScreen.classList.remove("zoom-out");
-        selectScreen.classList.remove("hidden");
-        initCarousel();
-      }, 420);
+      if (authTab === "signup" && password !== confirm) {
+        passwordConfirmInput.classList.add("shake");
+        pseudoError.textContent = "Les mots de passe ne correspondent pas.";
+        pseudoError.classList.add("visible");
+        return;
+      }
+
+      const email = pseudoToEmail(pseudo);
+      btnPlay.disabled = true;
+      const oldLabel = btnPlay.textContent;
+      btnPlay.textContent = "Chargement...";
+
+      try {
+        if (authTab === "signup") {
+          const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: { data: { pseudo } },
+          });
+
+          if (error) throw error;
+
+          if (!data.user) {
+            pseudoError.textContent = "Impossible de créer le compte.";
+            pseudoError.classList.add("visible");
+            return;
+          }
+
+          if (!data.session) {
+            const loginRes = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (loginRes.error) throw loginRes.error;
+            await loadProfileAndEnter(loginRes.data.user);
+          } else {
+            await loadProfileAndEnter(data.user);
+          }
+        } else {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email,
+            password,
+          });
+
+          if (error) throw error;
+          await loadProfileAndEnter(data.user);
+        }
+      } catch (err) {
+        console.error("Erreur auth:", err);
+        pseudoError.textContent = translateAuthError(err.message);
+        pseudoError.classList.add("visible");
+      } finally {
+        btnPlay.disabled = false;
+        btnPlay.textContent = oldLabel;
+      }
     });
   }
 
@@ -269,6 +404,181 @@ function initApp() {
     updateCarousel();
   }
 
+  function updateLobbyAvatar() {
+    const lobbyAvatar = document.getElementById("lobby-avatar");
+    if (lobbyAvatar && window.renderAvatarSVG) {
+      lobbyAvatar.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
+    }
+  }
+
+    /* PROFIL & PERSONNALISATION */
+  const profileScreen = document.getElementById("profile-screen");
+  const profilePseudo = document.getElementById("profile-pseudo");
+  const profileCoinsVal = document.getElementById("profile-coins-val");
+  const profileAvatarPreview = document.getElementById("profile-avatar-preview");
+  const drawerContent = document.getElementById("drawer-content");
+  const btnBackProfile = document.getElementById("btn-back-profile");
+
+  function getOwnedIds() {
+    if (!Array.isArray(window.playerOwnedItems)) window.playerOwnedItems = [];
+    const defaults = AVATAR_ITEMS.filter((i) => i.defaultOwned).map((i) => i.id);
+    const merged = new Set([...defaults, ...window.playerOwnedItems]);
+    return Array.from(merged);
+  }
+
+  function isOwned(itemId) {
+    return getOwnedIds().includes(itemId);
+  }
+
+  function isEquipped(categoryKey, itemValue) {
+    const current = window.playerAvatar?.[categoryKey];
+    if (!itemValue) return !current;
+    if (typeof current === "string") return current === itemValue;
+    return JSON.stringify(current) === JSON.stringify(itemValue);
+  }
+
+  async function saveProfileToSupabase() {
+    if (!supabaseClient || !window.currentUser) return;
+    const { error } = await supabaseClient
+      .from("profiles")
+      .update({
+        coins: window.playerCoins ?? 50,
+        avatar: window.playerAvatar || {},
+        owned_items: getOwnedIds(),
+      })
+      .eq("id", window.currentUser.id);
+
+    if (error) {
+      console.error("Erreur sauvegarde profil:", error);
+      showToast("Erreur sauvegarde : " + error.message);
+    }
+  }
+
+  function refreshProfileUI() {
+    if (profilePseudo) profilePseudo.textContent = window.playerPseudo || "Joueur";
+    if (profileCoinsVal) profileCoinsVal.textContent = window.playerCoins ?? 50;
+    if (profileAvatarPreview && window.renderAvatarSVG) {
+      profileAvatarPreview.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
+    }
+  }
+
+  function renderDrawerCategories() {
+    drawerContent.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title">Personnalisation</div>
+      </div>
+      <div class="category-grid">
+        ${AVATAR_CATEGORIES.map(
+          (cat) => `
+          <button class="category-btn" data-cat="${cat.key}" type="button">
+            <span class="category-icon">${cat.icon}</span>
+            <span>${cat.label}</span>
+          </button>`
+        ).join("")}
+      </div>
+      <div class="account-actions">
+        <button id="btn-logout" class="btn-secondary" type="button">Se déconnecter</button>
+      </div>
+    `;
+
+    drawerContent.querySelectorAll(".category-btn").forEach((btn) => {
+      btn.addEventListener("click", () => renderDrawerCategoryItems(btn.dataset.cat));
+    });
+
+    const btnLogout = document.getElementById("btn-logout");
+    if (btnLogout) {
+      btnLogout.addEventListener("click", async () => {
+        if (supabaseClient) await supabaseClient.auth.signOut();
+        window.currentUser = null;
+        window.playerProfile = null;
+        profileScreen.classList.add("hidden");
+        introScreen.classList.remove("hidden");
+        showToast("Déconnecté !");
+      });
+    }
+  }
+
+  function renderDrawerCategoryItems(categoryKey) {
+    const cat = AVATAR_CATEGORIES.find((c) => c.key === categoryKey);
+    const items = AVATAR_ITEMS.filter((i) => i.category === categoryKey);
+
+    drawerContent.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title">${cat ? cat.label : "Objets"}</div>
+        <button id="btn-drawer-back" class="drawer-back-btn" type="button">← Catégories</button>
+      </div>
+      <div class="items-grid">
+        ${items.map((item) => {
+          const owned = isOwned(item.id);
+          const equipped = isEquipped(item.category, item.value);
+          let btnClass = "owned";
+          let btnLabel = "Possédé";
+
+          if (equipped) {
+            btnClass = "equipped";
+            btnLabel = "Équipé";
+          } else if (!owned) {
+            btnClass = "buy";
+            btnLabel = `Acheter 🪙 ${item.price}`;
+          }
+
+          return `
+            <div class="item-card" data-item-id="${item.id}">
+              <div class="item-preview">${window.renderItemPreview ? window.renderItemPreview(item) : ""}</div>
+              <div class="item-name">${escapeHtml(item.name)}</div>
+              <button class="item-action-btn ${btnClass}" type="button">${btnLabel}</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    const btnBack = document.getElementById("btn-drawer-back");
+    if (btnBack) btnBack.addEventListener("click", renderDrawerCategories);
+
+    drawerContent.querySelectorAll(".item-card").forEach((card) => {
+      const itemId = card.dataset.itemId;
+      const item = getItemById(itemId);
+      if (!item) return;
+
+      card.querySelector(".item-action-btn").addEventListener("click", async () => {
+        const owned = isOwned(item.id);
+
+        if (!owned) {
+          if ((window.playerCoins ?? 50) < item.price) {
+            showToast("Pas assez de pièces ! 🪙");
+            return;
+          }
+          window.playerCoins -= item.price;
+          window.playerOwnedItems = getOwnedIds();
+          window.playerOwnedItems.push(item.id);
+        }
+
+        window.playerAvatar = window.playerAvatar || {};
+        window.playerAvatar[item.category] = item.value;
+
+        refreshProfileUI();
+        updateLobbyAvatar();
+        await saveProfileToSupabase();
+        renderDrawerCategoryItems(categoryKey);
+      });
+    });
+  }
+
+  function openProfileScreen() {
+    refreshProfileUI();
+    renderDrawerCategories();
+    lobbyScreen.classList.add("hidden");
+    profileScreen.classList.remove("hidden");
+  }
+
+  if (btnBackProfile) {
+    btnBackProfile.addEventListener("click", () => {
+      profileScreen.classList.add("hidden");
+      lobbyScreen.classList.remove("hidden");
+      updateLobbyAvatar();
+    });
+  }
   if (btnPrev) btnPrev.addEventListener("click", () => goToCard(currentIndex - 1));
   if (btnNext) btnNext.addEventListener("click", () => goToCard(currentIndex + 1));
 
@@ -287,6 +597,7 @@ function initApp() {
         selectScreen.classList.add("hidden");
         lobbyScreen.classList.remove("hidden");
         buildSkyjoBackground();
+        updateLobbyAvatar();
       }
     });
   });
@@ -332,8 +643,8 @@ function initApp() {
       } else if (action === "join") {
         renderJoinList(currentJoinTab);
         openModal(modalJoin);
-      } else if (action === "profile") {
-        showToast("Profil et paramètres (à venir)");
+    } else if (action === "profile") {
+        openProfileScreen();
       } else if (action === "help") {
         showToast("Aide Z-Skyjo (à venir)");
       }
@@ -676,45 +987,34 @@ function initApp() {
   const waitingHostNote = document.getElementById("waiting-host-note");
 
   function buildBlackBuddySvg() {
-    return `
-      <svg viewBox="0 0 200 240" fill="none">
-        <path d="M100 24 C126 23, 143 43, 142 68 C141 93, 124 110, 99 110 C75 110, 57 92, 58 67 C59 43, 76 25, 100 24 Z"
-              fill="#fffdf8" stroke="#1b222c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M92 25 C95 18, 103 18, 107 26" stroke="#1b222c" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="84" cy="64" r="4.4" fill="#1b222c"/>
-        <circle cx="115" cy="65" r="4.4" fill="#1b222c"/>
-        <path d="M86 81 C93 89, 105 89, 113 81" stroke="#1b222c" stroke-width="4" stroke-linecap="round"/>
-        <path d="M100 110 C99 125, 100 140, 100 156" stroke="#1b222c" stroke-width="5.2" stroke-linecap="round"/>
-        <path d="M100 128 C82 136, 69 151, 65 168" stroke="#1b222c" stroke-width="4.8" stroke-linecap="round"/>
-        <path d="M100 128 C118 136, 131 151, 135 168" stroke="#1b222c" stroke-width="4.8" stroke-linecap="round"/>
-        <path d="M100 156 C94 177, 88 195, 84 214" stroke="#1b222c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M100 156 C106 177, 112 195, 116 214" stroke="#1b222c" stroke-width="5" stroke-linecap="round"/>
-      </svg>
-    `;
+    if (window.renderAvatarSVG) {
+      return window.renderAvatarSVG(window.playerAvatar || {});
+    }
+    return "";
   }
 
   function openWaitingRoom(room, asHost) {
     activeRoom = room;
-  
-    // Source de vérité : seul le pseudo qui correspond à room.host est l'hôte
+
     const pseudo = window.playerPseudo || "Joueur";
     isHostInActiveRoom = (room.host === pseudo);
-  
+
     if (waitingRoomName) waitingRoomName.textContent = room.name;
     if (waitingRoomType) waitingRoomType.textContent = room.type;
     if (waitingRoomCode) waitingRoomCode.textContent = room.code || "";
-  
-    // Code de salon affiché uniquement pour les parties privées
+
     if (waitingCodeRow) {
       waitingCodeRow.classList.toggle("hidden", !room.is_private);
     }
-  
+
     renderWaitingSlots();
     updateWaitingControls();
     subscribeToRoom(room);
-  
+
     lobbyScreen.classList.add("hidden");
     waitingScreen.classList.remove("hidden");
+    window.currentRoom = room;
+    if (window.watchRoomForGameStart) window.watchRoomForGameStart(room);
   }
 
   async function refreshWaitingPlayers() {
@@ -798,6 +1098,11 @@ function initApp() {
       btnLaunchGame.classList.add("hidden");
       waitingHostNote.classList.remove("hidden");
     }
+    if (window.startSkyjoGame) {
+        window.startSkyjoGame(activeRoom);
+      } else {
+        showToast("Module de jeu non chargé");
+      }
   }
 
   const btnCopyCode = document.getElementById("btn-copy-code");
@@ -823,6 +1128,7 @@ function initApp() {
       activeRoom = null;
       waitingScreen.classList.add("hidden");
       lobbyScreen.classList.remove("hidden");
+      updateLobbyAvatar();
     });
   }
 

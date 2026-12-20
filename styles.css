@@ -1293,3 +1293,512 @@
 .waiting-code-row.hidden {
   display: none !important;
 }
+
+.buddy-svg svg {
+    width: 190px;
+    height: auto;
+    display: block;
+  }
+
+  /* ==========================================
+   ONGLETS CONNEXION / INSCRIPTION
+========================================== */
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1.5px dashed rgba(58, 90, 125, 0.22);
+    width: 100%;
+  }
+  
+  .auth-tab {
+    padding: 10px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: #5c7c9c;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  
+  .auth-tab.active {
+    background: #eaf4ff;
+    color: #2f4a66;
+    box-shadow: 0 3px 8px rgba(58, 90, 125, 0.14);
+  }
+  
+  .pseudo-input.hidden {
+    display: none !important;
+  }
+
+  /* ==========================================
+   6. ÉCRAN PROFIL & PERSONNALISATION
+========================================== */
+.profile-screen {
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 25;
+    background: linear-gradient(160deg, #dceeff 0%, #c9e2f7 45%, #b8d6f0 100%);
+  }
+  
+  .profile-top {
+    position: relative;
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 16px 0;
+  }
+  
+  .profile-top .back-btn {
+    top: 18px;
+    left: 16px;
+  }
+  
+  .profile-user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    border: 2px solid #ffffff;
+    box-shadow: 0 6px 14px rgba(58, 90, 125, 0.12);
+  }
+  
+  .profile-pseudo {
+    font-weight: 900;
+    font-size: 1rem;
+    color: #35506b;
+  }
+  
+  .profile-coins {
+    font-weight: 900;
+    font-size: 0.95rem;
+    color: #b07d1a;
+  }
+  
+  .profile-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+  
+  .profile-avatar-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .profile-avatar-preview svg {
+    width: 200px;
+    height: auto;
+    display: block;
+  }
+  
+  .profile-drawer {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    min-height: 280px;
+    max-height: 46vh;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    border-radius: 26px 26px 0 0;
+    border-top: 2px dashed rgba(58, 90, 125, 0.22);
+    box-shadow: 0 -10px 28px rgba(58, 90, 125, 0.14);
+    display: flex;
+    flex-direction: column;
+    padding: 10px 14px 18px;
+  }
+  
+  .drawer-handle {
+    width: 46px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(58, 90, 125, 0.25);
+    margin: 0 auto 10px;
+  }
+  
+  .drawer-content {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  
+  .drawer-title {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #35506b;
+  }
+  
+  .drawer-back-btn {
+    border: none;
+    background: #eaf4ff;
+    color: #2f4a66;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.78rem;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  
+  .category-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  
+  .category-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 6px;
+    border-radius: 16px;
+    border: 1.5px dashed rgba(58, 90, 125, 0.22);
+    background: rgba(234, 244, 255, 0.7);
+    color: #35506b;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: transform 0.14s, background 0.14s;
+  }
+  
+  .category-btn:hover {
+    background: #ffffff;
+    transform: translateY(-2px);
+  }
+  
+  .category-icon {
+    font-size: 1.3rem;
+  }
+  
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  
+  .item-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 6px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #ffffff;
+    box-shadow: 0 4px 10px rgba(58, 90, 125, 0.08);
+    text-align: center;
+  }
+  
+  .item-preview {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .item-preview svg {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .item-name {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #35506b;
+  }
+  
+  .item-action-btn {
+    width: 100%;
+    padding: 6px 4px;
+    border-radius: 999px;
+    border: none;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  
+  .item-action-btn.equipped {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  
+  .item-action-btn.owned {
+    background: #eaf4ff;
+    color: #2f4a66;
+  }
+  
+  .item-action-btn.buy {
+    background: #fde68a;
+    color: #7c5c00;
+  }
+  
+  .item-action-btn.locked {
+    background: #e2e8f0;
+    color: #64748b;
+  }
+  
+  .account-actions {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ==========================================
+   7. PLATEAU Z-SKYJO
+========================================== */
+.game-screen {
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 30;
+    background: linear-gradient(160deg, #dceeff 0%, #c9e2f7 45%, #b8d6f0 100%);
+    padding: 10px 12px 14px;
+  }
+  
+  .game-topbar {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+  }
+  
+  .game-topbar .back-btn {
+    top: 4px;
+    left: 0;
+  }
+  
+  .game-status-bar {
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(58, 90, 125, 0.12);
+  }
+  
+  .game-message {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #35506b;
+    text-align: center;
+  }
+  
+  .game-table {
+    flex: 1;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  
+  .game-player-zone {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 2px solid transparent;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  
+  .game-player-zone.active-turn {
+    border-color: #5b8bb8;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 8px 20px rgba(58, 90, 125, 0.14);
+  }
+  
+  .zone-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+  }
+  
+  .zone-name {
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: #35506b;
+  }
+  
+  .zone-score {
+    font-size: 0.88rem;
+    font-weight: 900;
+    color: #b07d1a;
+    background: rgba(255, 255, 255, 0.8);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  
+  .skyjo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+    max-width: 420px;
+  }
+  
+  .skyjo-grid.small-grid {
+    max-width: 320px;
+    gap: 4px;
+  }
+  
+  .skyjo-grid.small-grid .skyjo-card {
+    height: 66px;
+    font-size: 1.15rem;
+    border-radius: 8px;
+  }
+  
+  .skyjo-card {
+    position: relative;
+    height: 82px;
+    border-radius: 10px;
+    border: 3px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 1.5rem;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    box-shadow: 0 4px 10px rgba(53, 80, 107, 0.16);
+    cursor: default;
+    user-select: none;
+  }
+  
+  .skyjo-card.clickable {
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+  
+  .skyjo-card.clickable:hover {
+    transform: translateY(-3px);
+  }
+  
+  .skyjo-card.card-back-face {
+    background: repeating-linear-gradient(45deg, #8fb6dc 0 7px, #a6c9e8 7px 14px);
+    color: transparent;
+  }
+  
+  .skyjo-card.card-back-face::after {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 2px dashed rgba(255,255,255,0.75);
+    border-radius: 5px;
+  }
+  
+  .skyjo-card.card-removed {
+    background: rgba(255, 255, 255, 0.25);
+    border: 2px dashed rgba(58, 90, 125, 0.3);
+    box-shadow: none;
+    color: transparent;
+    pointer-events: none;
+  }
+  
+  .skyjo-card.card-removed::after {
+    content: "✕";
+    color: rgba(58, 90, 125, 0.35);
+    font-size: 1.1rem;
+  }
+  
+  .game-center-zone {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    padding: 4px 0;
+  }
+  
+  .center-pile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  
+  .pile-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #6486a8;
+    text-transform: uppercase;
+  }
+  
+  .deck-card, .discard-card, .drawn-card {
+    width: 58px;
+    height: 84px;
+    font-size: 1.3rem;
+    border-radius: 9px;
+  }
+  
+  .deck-card {
+    cursor: pointer;
+  }
+  
+  .deck-card.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  
+  .discard-card {
+    cursor: pointer;
+  }
+  
+  .discard-card.empty-pile {
+    background: rgba(255, 255, 255, 0.35);
+    border: 2px dashed rgba(58, 90, 125, 0.3);
+  }
+  
+  .center-drawn-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 72px;
+  }
+  
+  .drawn-card.hidden,
+  #btn-discard-drawn.hidden {
+    display: none !important;
+  }
+  
+  .round-overlay-content {
+    text-align: center;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #35506b;
+    line-height: 1.5;
+    padding: 6px 0;
+  }
