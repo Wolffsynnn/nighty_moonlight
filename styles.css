@@ -1287,3 +1287,9 @@
   }
 
   .waiting-code-row.hidden { display: none; }
+
+  .btn-pill.hidden,
+.waiting-host-note.hidden,
+.waiting-code-row.hidden {
+  display: none !important;
+}

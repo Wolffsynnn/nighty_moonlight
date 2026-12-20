@@ -695,20 +695,24 @@ function initApp() {
 
   function openWaitingRoom(room, asHost) {
     activeRoom = room;
-    isHostInActiveRoom = asHost;
-
+  
+    // Source de vérité : seul le pseudo qui correspond à room.host est l'hôte
+    const pseudo = window.playerPseudo || "Joueur";
+    isHostInActiveRoom = (room.host === pseudo);
+  
     if (waitingRoomName) waitingRoomName.textContent = room.name;
     if (waitingRoomType) waitingRoomType.textContent = room.type;
     if (waitingRoomCode) waitingRoomCode.textContent = room.code || "";
-
+  
+    // Code de salon affiché uniquement pour les parties privées
     if (waitingCodeRow) {
       waitingCodeRow.classList.toggle("hidden", !room.is_private);
     }
-
+  
     renderWaitingSlots();
     updateWaitingControls();
     subscribeToRoom(room);
-
+  
     lobbyScreen.classList.add("hidden");
     waitingScreen.classList.remove("hidden");
   }
@@ -824,6 +828,10 @@ function initApp() {
 
   if (btnLaunchGame) {
     btnLaunchGame.addEventListener("click", () => {
+      if (!activeRoom || !isHostInActiveRoom) {
+        showToast("Seul l'hôte peut lancer la partie !");
+        return;
+      }
       showToast("Lancement de la partie Z-Skyjo... (plateau à venir)");
       console.log("Lancer la partie :", activeRoom);
     });
