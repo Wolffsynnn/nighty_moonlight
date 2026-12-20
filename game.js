@@ -36,6 +36,10 @@
       return { val, color: skyjoColor(val), revealed: false, removed: false };
     }
   
+    function countRevealed(player) {
+      return player.cards.filter((c) => c.revealed && !c.removed).length;
+    }
+  
     function createInitialState(playersRaw, roundStarter = 0, prevScores = null) {
       const deck = buildDeck();
       const players = playersRaw.slice(0, 2).map((p, idx) => {
@@ -78,6 +82,8 @@
         roundStarter,
         endingPlayer: null,
         hasDrawn: false,
+        drawnFrom: null,            // "deck" | "discard" | null
+        mustRevealAfterDiscard: false,
         drawnCard: null,
         deck,
         discardTop: { val: firstDiscard.val, color: firstDiscard.color },
@@ -117,7 +123,6 @@
     let gameState = null;
     let myIndex = 0;
     let botTimer = null;
-    let roundOverlayVisible = false;
   
     function isMyTurn() {
       return gameState && gameState.phase !== "finished" && gameState.turn === myIndex;
@@ -159,12 +164,22 @@
   
     function renderGrid(container, player, isMyGrid) {
       container.innerHTML = "";
+      const revCount = countRevealed(player);
+  
       player.cards.forEach((card, idx) => {
-        const clickable =
-          isMyGrid &&
-          ((gameState.phase === "reveal" && !card.revealed && !card.removed && player.revealedCount < 2) ||
-           ((gameState.phase === "playing" || gameState.phase === "last_turn") &&
-            isMyTurn() && gameState.hasDrawn && !card.removed));
+        let clickable = false;
+  
+        if (isMyGrid && !card.removed) {
+          if (gameState.phase === "reveal") {
+            clickable = !card.revealed && revCount < 2;
+          } else if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn()) {
+            if (gameState.mustRevealAfterDiscard) {
+              clickable = !card.revealed; // doit retourner une carte cachée
+            } else if (gameState.hasDrawn) {
+              clickable = true; // peut remplacer n'importe quelle carte non retirée
+            }
+          }
+        }
   
         const el = cardEl(card, {
           clickable,
@@ -202,7 +217,8 @@
       // Pioche
       const deckEl = document.getElementById("game-deck");
       deckEl.className = "skyjo-card deck-card card-back-face";
-      const canDraw = isMyTurn() && !gameState.hasDrawn && (gameState.phase === "playing" || gameState.phase === "last_turn");
+      const canDraw = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
+        (gameState.phase === "playing" || gameState.phase === "last_turn");
       if (!canDraw) deckEl.classList.add("disabled");
       deckEl.onclick = () => {
         if (!canDraw) return;
@@ -216,7 +232,8 @@
       if (gameState.discardTop) {
         discardEl.style.background = gameState.discardTop.color;
         discardEl.textContent = gameState.discardTop.val;
-        const canTakeDiscard = isMyTurn() && !gameState.hasDrawn && (gameState.phase === "playing" || gameState.phase === "last_turn");
+        const canTakeDiscard = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
+          (gameState.phase === "playing" || gameState.phase === "last_turn");
         discardEl.classList.toggle("clickable", canTakeDiscard);
         discardEl.onclick = () => {
           if (!canTakeDiscard) return;
@@ -230,20 +247,20 @@
       // Carte piochée au centre
       const drawnEl = document.getElementById("game-drawn-card");
       const btnDiscardDrawn = document.getElementById("btn-discard-drawn");
-      if (gameState.hasDrawn && gameState.drawnCard) {
+      const canDiscardDrawn = isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
+        gameState.drawnCard && !gameState.mustRevealAfterDiscard;
+  
+      if (canDiscardDrawn) {
         drawnEl.classList.remove("hidden");
         drawnEl.style.background = gameState.drawnCard.color;
         drawnEl.textContent = gameState.drawnCard.val;
         btnDiscardDrawn.classList.remove("hidden");
-        btnDiscardDrawn.disabled = false;
       } else {
         drawnEl.classList.add("hidden");
         btnDiscardDrawn.classList.add("hidden");
       }
   
       renderRoundOverlay();
-  
-      // Bot auto
       scheduleBotIfNeeded();
     }
   
@@ -299,7 +316,6 @@
       const other = newState.players[otherIdx];
   
       if (newState.endingPlayer !== null && actorIdx !== newState.endingPlayer) {
-        // L'autre joueur vient de finir son dernier tour -> fin de manche
         newState.phase = "finished";
         newState.players.forEach((p) => {
           checkColumnsCleared(p);
@@ -319,74 +335,93 @@
         return newState;
       }
   
-      // Vérifier si le joueur qui vient de jouer avait déjà endingPlayer et phase last_turn
-      if (newState.phase === "last_turn" && actorIdx === newState.endingPlayer) {
-        // Il vient de rejouer ? Non, en last_turn seul l'autre joue.
-      }
-  
       newState.turn = otherIdx;
       newState.hasDrawn = false;
+      newState.drawnFrom = null;
+      newState.mustRevealAfterDiscard = false;
       newState.drawnCard = null;
       newState.message = `Au tour de ${other.name}`;
       return newState;
     }
   
     function onDrawDeck() {
-      if (!isMyTurn() || gameState.hasDrawn) return;
+      if (!isMyTurn() || gameState.hasDrawn || gameState.mustRevealAfterDiscard) return;
       if (!gameState.deck || gameState.deck.length === 0) return;
   
       const newState = structuredClone(gameState);
       const card = newState.deck.pop();
       newState.drawnCard = { val: card.val, color: card.color };
+      newState.drawnFrom = "deck";
       newState.hasDrawn = true;
-      newState.message = "Clique sur une de tes cartes pour échanger, ou Jeter.";
+      newState.message = "Remplace une de tes cartes, ou clique sur « Jeter » puis retourne une carte cachée.";
       pushState(newState);
     }
   
     function onTakeDiscard() {
-      if (!isMyTurn() || gameState.hasDrawn || !gameState.discardTop) return;
+      if (!isMyTurn() || gameState.hasDrawn || gameState.mustRevealAfterDiscard || !gameState.discardTop) return;
       const newState = structuredClone(gameState);
       newState.drawnCard = { ...newState.discardTop };
+      newState.drawnFrom = "discard";
       newState.discardTop = newState.deck.length > 0 ? newState.deck.pop() : null;
       newState.hasDrawn = true;
-      newState.message = "Remplace une de tes cartes avec la carte prise.";
+      newState.message = "Remplace obligatoirement une de tes cartes avec celle-ci.";
       pushState(newState);
     }
   
     function onDiscardDrawnClick() {
-      if (!isMyTurn() || !gameState.hasDrawn || !gameState.drawnCard) return;
+      if (!isMyTurn() || !gameState.hasDrawn || gameState.drawnFrom !== "deck" || !gameState.drawnCard) return;
       const newState = structuredClone(gameState);
       newState.discardTop = { ...newState.drawnCard };
-      newState.hasDrawn = false;
       newState.drawnCard = null;
-      endTurnAndCheckRound(newState, myIndex);
+      newState.hasDrawn = false;
+      newState.drawnFrom = null;
+      newState.mustRevealAfterDiscard = true;
+      newState.message = "Carte jetée : choisis maintenant une de tes cartes face cachée à retourner.";
       pushState(newState);
     }
   
     function onMyCardClick(cardIndex) {
       if (!gameState) return;
   
-      // Phase révélation initiale
+      // 1. Révélation initiale (2 cartes)
       if (gameState.phase === "reveal") {
         const newState = structuredClone(gameState);
         const me = newState.players[myIndex];
         const card = me.cards[cardIndex];
-        if (!card || card.revealed || card.removed || me.revealedCount >= 2) return;
-        card.revealed = true;
-        me.revealedCount += 1;
+        if (!card || card.revealed || card.removed || countRevealed(me) >= 2) return;
   
-        if (newState.players.every((p) => p.revealedCount >= 2)) {
+        card.revealed = true;
+        me.revealedCount = countRevealed(me);
+  
+        if (newState.players.every((p) => countRevealed(p) >= 2)) {
           newState.phase = "playing";
           newState.message = `Au tour de ${newState.players[newState.turn].name}`;
         } else {
-          newState.message = `Choisis encore ${2 - me.revealedCount} carte(s)`;
+          const remaining = 2 - me.revealedCount;
+          newState.message = `Choisis encore ${remaining} carte(s) à retourner`;
         }
         pushState(newState);
         return;
       }
   
-      // Phase jeu : remplacer une carte
-      if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn() && gameState.hasDrawn) {
+      // 2. Après avoir jeté une carte piochée : retourner une carte cachée au choix
+      if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn() && gameState.mustRevealAfterDiscard) {
+        const newState = structuredClone(gameState);
+        const me = newState.players[myIndex];
+        const card = me.cards[cardIndex];
+        if (!card || card.revealed || card.removed) return;
+  
+        card.revealed = true;
+        me.revealedCount = countRevealed(me);
+        newState.mustRevealAfterDiscard = false;
+  
+        endTurnAndCheckRound(newState, myIndex);
+        pushState(newState);
+        return;
+      }
+  
+      // 3. Remplacer une carte par la carte piochée / prise à la défausse
+      if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn() && gameState.hasDrawn && gameState.drawnCard) {
         const newState = structuredClone(gameState);
         const me = newState.players[myIndex];
         const oldCard = me.cards[cardIndex];
@@ -396,9 +431,11 @@
         oldCard.val = newState.drawnCard.val;
         oldCard.color = newState.drawnCard.color;
         oldCard.revealed = true;
+        me.revealedCount = countRevealed(me);
   
         newState.discardTop = { val: oldVal, color: skyjoColor(oldVal) };
         newState.hasDrawn = false;
+        newState.drawnFrom = null;
         newState.drawnCard = null;
   
         endTurnAndCheckRound(newState, myIndex);
@@ -411,25 +448,24 @@
       const botIdx = gameState.players.findIndex((p) => p.isBot);
       if (botIdx === -1) return;
   
-      // Seul le joueur humain principal (index 0 ou host) pilote le bot pour éviter double exécution
       const myName = window.playerPseudo || "";
       const pilot = gameState.players.find((p) => !p.isBot && (p.isHost || p.name === myName));
       if (!pilot || pilot.name !== myName) return;
   
       const bot = gameState.players[botIdx];
   
-      // Révélation des 2 cartes du bot
-      if (gameState.phase === "reveal" && bot.revealedCount < 2) {
+      // Révélation initiale des 2 cartes du bot
+      if (gameState.phase === "reveal" && countRevealed(bot) < 2) {
         const newState = structuredClone(gameState);
         const b = newState.players[botIdx];
         const unrevealed = b.cards.map((c, i) => ({ c, i })).filter((x) => !x.c.revealed && !x.c.removed);
-        for (let k = 0; k < 2 - b.revealedCount && unrevealed.length > 0; k++) {
+        for (let k = 0; k < 2 - countRevealed(b) && unrevealed.length > 0; k++) {
           const pickIdx = Math.floor(Math.random() * unrevealed.length);
           const chosen = unrevealed.splice(pickIdx, 1)[0];
           b.cards[chosen.i].revealed = true;
-          b.revealedCount += 1;
         }
-        if (newState.players.every((p) => p.revealedCount >= 2)) {
+        b.revealedCount = countRevealed(b);
+        if (newState.players.every((p) => countRevealed(p) >= 2)) {
           newState.phase = "playing";
           newState.message = `Au tour de ${newState.players[newState.turn].name}`;
         }
@@ -437,6 +473,7 @@
         return;
       }
   
+      // Tour du bot
       if ((gameState.phase === "playing" || gameState.phase === "last_turn") && gameState.turn === botIdx) {
         const newState = structuredClone(gameState);
         const b = newState.players[botIdx];
@@ -449,6 +486,7 @@
   
           if (newState.discardTop && worstCard && newState.discardTop.val < worstCard.c.val) {
             newState.drawnCard = { ...newState.discardTop };
+            newState.drawnFrom = "discard";
             newState.discardTop = newState.deck.pop();
             newState.hasDrawn = true;
             pushState(newState);
@@ -456,6 +494,7 @@
           } else {
             const card = newState.deck.pop();
             newState.drawnCard = { val: card.val, color: card.color };
+            newState.drawnFrom = "deck";
             newState.hasDrawn = true;
             pushState(newState);
             return;
@@ -467,20 +506,41 @@
             .sort((a, z) => z.c.val - a.c.val)[0];
   
           if (worstCard && newState.drawnCard.val < worstCard.c.val) {
+            // Le bot remplace sa pire carte
             const oldVal = worstCard.c.val;
             worstCard.c.val = newState.drawnCard.val;
             worstCard.c.color = newState.drawnCard.color;
             worstCard.c.revealed = true;
             newState.discardTop = { val: oldVal, color: skyjoColor(oldVal) };
-          } else {
-            newState.discardTop = { ...newState.drawnCard };
-          }
+            b.revealedCount = countRevealed(b);
   
-          newState.hasDrawn = false;
-          newState.drawnCard = null;
-          endTurnAndCheckRound(newState, botIdx);
-          pushState(newState);
-          return;
+            newState.hasDrawn = false;
+            newState.drawnFrom = null;
+            newState.drawnCard = null;
+            endTurnAndCheckRound(newState, botIdx);
+            pushState(newState);
+            return;
+          } else {
+            // Le bot jette la carte piochée -> il doit retourner une carte cachée
+            newState.discardTop = { ...newState.drawnCard };
+            newState.hasDrawn = false;
+            newState.drawnFrom = null;
+            newState.drawnCard = null;
+  
+            const unrevealed = b.cards
+              .map((c, i) => ({ c, i }))
+              .filter((x) => !x.c.revealed && !x.c.removed)
+              .sort((a, z) => z.c.val - a.c.val);
+  
+            if (unrevealed.length > 0) {
+              unrevealed[0].c.revealed = true;
+            }
+            b.revealedCount = countRevealed(b);
+  
+            endTurnAndCheckRound(newState, botIdx);
+            pushState(newState);
+            return;
+          }
         }
       }
     }
@@ -491,8 +551,9 @@
       const bot = gameState.players.find((p) => p.isBot);
       if (!bot) return;
   
-      const needReveal = gameState.phase === "reveal" && bot.revealedCount < 2;
-      const botTurn = (gameState.phase === "playing" || gameState.phase === "last_turn") && gameState.turn === gameState.players.indexOf(bot);
+      const needReveal = gameState.phase === "reveal" && countRevealed(bot) < 2;
+      const botTurn = (gameState.phase === "playing" || gameState.phase === "last_turn") &&
+        gameState.turn === gameState.players.indexOf(bot);
   
       if (needReveal || botTurn) {
         botTimer = setTimeout(() => runBotStep(), 750);
@@ -529,9 +590,7 @@
     window.startSkyjoGame = async function (room) {
       if (!room || !window.supabaseClient) return;
       currentRoomId = room.id;
-      roundOverlayVisible = false;
   
-      // Récupérer les joueurs
       const { data: playersData } = await window.supabaseClient
         .from("room_players")
         .select("*")
