@@ -331,7 +331,7 @@
         </div>
       </section>
 
-        <!-- ============ 7. PLATEAU DE JEU Z-SKYJO ============ -->
+          <!-- ============ 7. PLATEAU DE JEU Z-SKYJO ============ -->
   <section id="game-screen" class="screen game-screen hidden">
     <div class="game-topbar">
       <button id="btn-leave-game" class="back-btn" type="button" aria-label="Quitter la partie">
@@ -340,9 +340,10 @@
           <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
         </svg>
       </button>
-      <div class="game-status-bar">
+      <div id="game-status-bar" class="game-status-bar">
         <span id="game-message" class="game-message">Chargement...</span>
       </div>
+      <button id="btn-game-rules" class="rules-btn" type="button">📖 Règles</button>
     </div>
 
     <div class="game-table">
@@ -350,6 +351,7 @@
       <div id="game-opponent-zone" class="game-player-zone opponent-zone">
         <div class="zone-header">
           <span id="opponent-name" class="zone-name">Adversaire</span>
+          <span id="opponent-turn-pill" class="turn-pill hidden">▶ À son tour</span>
           <span id="opponent-score" class="zone-score">0 pts</span>
         </div>
         <div id="opponent-grid" class="skyjo-grid small-grid"></div>
@@ -373,10 +375,16 @@
         </div>
       </div>
 
+      <!-- Instructions écrites -->
+      <div id="game-instructions" class="game-instructions">
+        Prépare-toi...
+      </div>
+
       <!-- Toi (bas) -->
       <div id="game-player-zone" class="game-player-zone my-zone">
         <div class="zone-header">
           <span id="my-game-name" class="zone-name">Toi</span>
+          <span id="my-turn-pill" class="turn-pill my-pill hidden">▶ À toi de jouer !</span>
           <span id="my-game-score" class="zone-score">0 pts</span>
         </div>
         <div id="my-grid" class="skyjo-grid"></div>
@@ -389,6 +397,23 @@
         <h3 id="round-overlay-title" class="modal-title">Fin de la manche</h3>
         <div id="round-overlay-content" class="round-overlay-content"></div>
         <button id="btn-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
+      </div>
+    </div>
+
+    <!-- Modale Règles -->
+    <div id="game-rules-modal" class="modal-overlay modal-overlay-top hidden">
+      <div class="modal-card">
+        <button class="modal-close" id="btn-close-rules" type="button">✕</button>
+        <h3 class="modal-title">Règles de Z-Skyjo</h3>
+        <div class="rules-text">
+          <p><b>But :</b> avoir le moins de points possible à la fin.</p>
+          <p><b>1.</b> Chaque joueur a 12 cartes (4 colonnes × 3 lignes). Au début, retourne 2 cartes de ton choix.</p>
+          <p><b>2.</b> À ton tour : clique sur la <b>Pioche</b> ou prends la <b>Défausse</b>.</p>
+          <p><b>3.</b> Tu peux remplacer une de tes cartes par la carte prise. Si tu as pioché, tu peux aussi cliquer sur <b>Jeter</b>, puis tu dois obligatoirement retourner une de tes cartes cachées.</p>
+          <p><b>4.</b> Si une colonne contient 3 cartes identiques révélées, elle est retirée (0 point).</p>
+          <p><b>5.</b> Dès qu'un joueur a retourné toutes ses cartes, l'autre joueur fait un dernier tour.</p>
+          <p><b>6.</b> La manche se termine, on additionne les points. Partie terminée à 100 points : le plus petit score gagne.</p>
+        </div>
       </div>
     </div>
   </section>

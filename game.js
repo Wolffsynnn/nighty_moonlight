@@ -82,7 +82,7 @@
         roundStarter,
         endingPlayer: null,
         hasDrawn: false,
-        drawnFrom: null,            // "deck" | "discard" | null
+        drawnFrom: null,
         mustRevealAfterDiscard: false,
         drawnCard: null,
         deck,
@@ -174,9 +174,9 @@
             clickable = !card.revealed && revCount < 2;
           } else if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn()) {
             if (gameState.mustRevealAfterDiscard) {
-              clickable = !card.revealed; // doit retourner une carte cachée
+              clickable = !card.revealed;
             } else if (gameState.hasDrawn) {
-              clickable = true; // peut remplacer n'importe quelle carte non retirée
+              clickable = true;
             }
           }
         }
@@ -189,24 +189,81 @@
       });
     }
   
+    function getWrittenInstruction() {
+      if (!gameState) return "Chargement de la partie...";
+      if (gameState.phase === "finished") {
+        return "Manche terminée ! Regarde les scores et clique sur « Manche suivante ».";
+      }
+  
+      const me = gameState.players[myIndex];
+      const oppIdx = myIndex === 0 ? 1 : 0;
+      const opp = gameState.players[oppIdx];
+  
+      if (gameState.phase === "reveal") {
+        const myRev = countRevealed(me);
+        if (myRev < 2) {
+          return `Début de manche : clique sur ${2 - myRev} de tes cartes cachées pour les retourner.`;
+        }
+        if (countRevealed(opp) < 2) {
+          return `En attente que ${opp.name} retourne ses 2 cartes...`;
+        }
+      }
+  
+      if (gameState.phase === "playing" || gameState.phase === "last_turn") {
+        if (!isMyTurn()) {
+          return `Au tour de ${opp.name}. Attends qu'il joue...`;
+        }
+        if (gameState.mustRevealAfterDiscard) {
+          return "Tu as jeté la carte piochée : clique maintenant sur une de tes cartes cachées pour la retourner.";
+        }
+        if (gameState.hasDrawn && gameState.drawnCard) {
+          return `Carte prise : ${gameState.drawnCard.val}. Clique sur une de tes cartes pour la remplacer, ou sur « Jeter ».`;
+        }
+        return "À toi : clique sur la Pioche au centre, ou prends la carte de la Défausse.";
+      }
+      return "";
+    }
+  
     function renderGame() {
       const screen = document.getElementById("game-screen");
       if (!screen || !gameState) return;
   
       const msgEl = document.getElementById("game-message");
+      const statusBar = document.getElementById("game-status-bar");
+      const instructionsEl = document.getElementById("game-instructions");
       const oppZone = document.getElementById("game-opponent-zone");
       const myZone = document.getElementById("game-player-zone");
+      const oppPill = document.getElementById("opponent-turn-pill");
+      const myPill = document.getElementById("my-turn-pill");
   
       const oppIdx = myIndex === 0 ? 1 : 0;
       const me = gameState.players[myIndex];
       const opp = gameState.players[oppIdx];
   
-      if (msgEl) msgEl.textContent = gameState.message || "";
+      const myTurnNow = gameState.phase !== "finished" && gameState.turn === myIndex;
+  
+      if (msgEl) {
+        msgEl.textContent = myTurnNow && gameState.phase !== "reveal"
+          ? "🎯 À TOI DE JOUER"
+          : (gameState.message || "");
+      }
+  
+      if (statusBar) {
+        statusBar.classList.toggle("my-turn", myTurnNow && gameState.phase !== "reveal");
+        statusBar.classList.toggle("opp-turn", !myTurnNow && gameState.phase !== "finished");
+      }
+  
+      if (instructionsEl) {
+        instructionsEl.textContent = getWrittenInstruction();
+      }
   
       document.getElementById("opponent-name").textContent = opp.name + (opp.isBot ? " 🤖" : "");
       document.getElementById("opponent-score").textContent = `${opp.score} pts`;
       document.getElementById("my-game-name").textContent = me.name + " (Toi)";
       document.getElementById("my-game-score").textContent = `${me.score} pts`;
+  
+      if (oppPill) oppPill.classList.toggle("hidden", !(gameState.turn === oppIdx && gameState.phase !== "finished"));
+      if (myPill) myPill.classList.toggle("hidden", !(gameState.turn === myIndex && gameState.phase !== "finished"));
   
       oppZone.classList.toggle("active-turn", gameState.turn === oppIdx && gameState.phase !== "finished");
       myZone.classList.toggle("active-turn", gameState.turn === myIndex && gameState.phase !== "finished");
@@ -353,7 +410,7 @@
       newState.drawnCard = { val: card.val, color: card.color };
       newState.drawnFrom = "deck";
       newState.hasDrawn = true;
-      newState.message = "Remplace une de tes cartes, ou clique sur « Jeter » puis retourne une carte cachée.";
+      newState.message = "Remplace une de tes cartes, ou clique sur « Jeter ».";
       pushState(newState);
     }
   
@@ -376,14 +433,13 @@
       newState.hasDrawn = false;
       newState.drawnFrom = null;
       newState.mustRevealAfterDiscard = true;
-      newState.message = "Carte jetée : choisis maintenant une de tes cartes face cachée à retourner.";
+      newState.message = "Carte jetée : choisis une carte cachée à retourner.";
       pushState(newState);
     }
   
     function onMyCardClick(cardIndex) {
       if (!gameState) return;
   
-      // 1. Révélation initiale (2 cartes)
       if (gameState.phase === "reveal") {
         const newState = structuredClone(gameState);
         const me = newState.players[myIndex];
@@ -397,14 +453,12 @@
           newState.phase = "playing";
           newState.message = `Au tour de ${newState.players[newState.turn].name}`;
         } else {
-          const remaining = 2 - me.revealedCount;
-          newState.message = `Choisis encore ${remaining} carte(s) à retourner`;
+          newState.message = `Choisis encore ${2 - me.revealedCount} carte(s)`;
         }
         pushState(newState);
         return;
       }
   
-      // 2. Après avoir jeté une carte piochée : retourner une carte cachée au choix
       if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn() && gameState.mustRevealAfterDiscard) {
         const newState = structuredClone(gameState);
         const me = newState.players[myIndex];
@@ -420,7 +474,6 @@
         return;
       }
   
-      // 3. Remplacer une carte par la carte piochée / prise à la défausse
       if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn() && gameState.hasDrawn && gameState.drawnCard) {
         const newState = structuredClone(gameState);
         const me = newState.players[myIndex];
@@ -443,6 +496,37 @@
       }
     }
   
+    /* ==========================================
+       BOT INTELLIGENT : GARDE LES PETITES CARTES
+    ========================================== */
+    function findWorstCardIndex(player) {
+      let worstIdx = -1;
+      let worstVal = -Infinity;
+      player.cards.forEach((c, i) => {
+        if (!c.removed && c.revealed && c.val > worstVal) {
+          worstVal = c.val;
+          worstIdx = i;
+        }
+      });
+      if (worstIdx === -1) {
+        player.cards.forEach((c, i) => {
+          if (!c.removed && c.val > worstVal) {
+            worstVal = c.val;
+            worstIdx = i;
+          }
+        });
+      }
+      return worstIdx;
+    }
+  
+    function findSmallestHiddenIndex(player) {
+      const hidden = player.cards
+        .map((c, i) => ({ c, i }))
+        .filter((x) => !x.c.revealed && !x.c.removed)
+        .sort((a, z) => a.c.val - z.c.val);
+      return hidden.length ? hidden[0].i : -1;
+    }
+  
     function runBotStep() {
       if (!gameState) return;
       const botIdx = gameState.players.findIndex((p) => p.isBot);
@@ -454,17 +538,21 @@
   
       const bot = gameState.players[botIdx];
   
-      // Révélation initiale des 2 cartes du bot
+      // Révélation : le bot retourne les 2 plus petites cartes
       if (gameState.phase === "reveal" && countRevealed(bot) < 2) {
         const newState = structuredClone(gameState);
         const b = newState.players[botIdx];
-        const unrevealed = b.cards.map((c, i) => ({ c, i })).filter((x) => !x.c.revealed && !x.c.removed);
+        const unrevealed = b.cards
+          .map((c, i) => ({ c, i }))
+          .filter((x) => !x.c.revealed && !x.c.removed)
+          .sort((a, z) => a.c.val - z.c.val);
+  
         for (let k = 0; k < 2 - countRevealed(b) && unrevealed.length > 0; k++) {
-          const pickIdx = Math.floor(Math.random() * unrevealed.length);
-          const chosen = unrevealed.splice(pickIdx, 1)[0];
+          const chosen = unrevealed.shift();
           b.cards[chosen.i].revealed = true;
         }
         b.revealedCount = countRevealed(b);
+  
         if (newState.players.every((p) => countRevealed(p) >= 2)) {
           newState.phase = "playing";
           newState.message = `Au tour de ${newState.players[newState.turn].name}`;
@@ -473,18 +561,15 @@
         return;
       }
   
-      // Tour du bot
       if ((gameState.phase === "playing" || gameState.phase === "last_turn") && gameState.turn === botIdx) {
         const newState = structuredClone(gameState);
         const b = newState.players[botIdx];
+        const worstIdx = findWorstCardIndex(b);
+        const worstCard = worstIdx >= 0 ? b.cards[worstIdx] : null;
   
         if (!newState.hasDrawn) {
-          const worstCard = b.cards
-            .map((c, i) => ({ c, i }))
-            .filter((x) => !x.c.removed)
-            .sort((a, z) => z.c.val - a.c.val)[0];
-  
-          if (newState.discardTop && worstCard && newState.discardTop.val < worstCard.c.val) {
+          // Prend la défausse si elle est plus petite que sa pire carte
+          if (newState.discardTop && worstCard && newState.discardTop.val < worstCard.val) {
             newState.drawnCard = { ...newState.discardTop };
             newState.drawnFrom = "discard";
             newState.discardTop = newState.deck.pop();
@@ -500,17 +585,12 @@
             return;
           }
         } else if (newState.hasDrawn && newState.drawnCard) {
-          const worstCard = b.cards
-            .map((c, i) => ({ c, i }))
-            .filter((x) => !x.c.removed)
-            .sort((a, z) => z.c.val - a.c.val)[0];
-  
-          if (worstCard && newState.drawnCard.val < worstCard.c.val) {
-            // Le bot remplace sa pire carte
-            const oldVal = worstCard.c.val;
-            worstCard.c.val = newState.drawnCard.val;
-            worstCard.c.color = newState.drawnCard.color;
-            worstCard.c.revealed = true;
+          if (worstCard && newState.drawnCard.val < worstCard.val) {
+            // Remplace sa plus grosse carte par la plus petite
+            const oldVal = worstCard.val;
+            worstCard.val = newState.drawnCard.val;
+            worstCard.color = newState.drawnCard.color;
+            worstCard.revealed = true;
             newState.discardTop = { val: oldVal, color: skyjoColor(oldVal) };
             b.revealedCount = countRevealed(b);
   
@@ -521,19 +601,15 @@
             pushState(newState);
             return;
           } else {
-            // Le bot jette la carte piochée -> il doit retourner une carte cachée
+            // Jette et révèle la plus petite carte cachée
             newState.discardTop = { ...newState.drawnCard };
             newState.hasDrawn = false;
             newState.drawnFrom = null;
             newState.drawnCard = null;
   
-            const unrevealed = b.cards
-              .map((c, i) => ({ c, i }))
-              .filter((x) => !x.c.revealed && !x.c.removed)
-              .sort((a, z) => z.c.val - a.c.val);
-  
-            if (unrevealed.length > 0) {
-              unrevealed[0].c.revealed = true;
+            const smallestHidden = findSmallestHiddenIndex(b);
+            if (smallestHidden >= 0) {
+              b.cards[smallestHidden].revealed = true;
             }
             b.revealedCount = countRevealed(b);
   
@@ -556,7 +632,7 @@
         gameState.turn === gameState.players.indexOf(bot);
   
       if (needReveal || botTurn) {
-        botTimer = setTimeout(() => runBotStep(), 750);
+        botTimer = setTimeout(() => runBotStep(), 800);
       }
     }
   
@@ -686,6 +762,16 @@
           if (isGameOver) exitGameToLobby();
           else startNextRound(gameState.roundStarter === 0 ? 1 : 0);
         });
+      }
+  
+      const btnRules = document.getElementById("btn-game-rules");
+      const rulesModal = document.getElementById("game-rules-modal");
+      const btnCloseRules = document.getElementById("btn-close-rules");
+      if (btnRules && rulesModal) {
+        btnRules.addEventListener("click", () => rulesModal.classList.remove("hidden"));
+      }
+      if (btnCloseRules && rulesModal) {
+        btnCloseRules.addEventListener("click", () => rulesModal.classList.add("hidden"));
       }
     });
   
