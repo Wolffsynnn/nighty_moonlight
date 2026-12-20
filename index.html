@@ -1,315 +1,308 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iphax — Publicité Animée</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { 
-            background: #05070a; 
-            overflow: hidden; 
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Segoe UI', system-ui, sans-serif;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZERA — Jeux de cartes</title>
 
-        /* Format vertical 9:16 pour Insta/TikTok */
-        #stage {
-            position: relative;
-            width: min(100vw, 56.25vh);
-            height: min(177.78vw, 100vh);
-            overflow: hidden;
-            background: #000;
-            box-shadow: 0 0 50px rgba(0,255,157,0.2);
-        }
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-        canvas { 
-            position: absolute; 
-            inset: 0; 
-            width: 100%; 
-            height: 100%; 
-        }
-
-        /* Bouton pour le lien final */
-        .ui-layer {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-end;
-            padding-bottom: 12%;
-            pointer-events: none;
-            z-index: 10;
-        }
-
-        .cta-btn {
-            display: inline-block;
-            padding: 16px 36px;
-            background: #00ff9d;
-            color: #05070a;
-            text-decoration: none;
-            font-weight: 800;
-            font-size: clamp(14px, 4vw, 20px);
-            border-radius: 50px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            transition: all 0.5s ease;
-            opacity: 0;
-            transform: translateY(20px);
-            pointer-events: none;
-            box-shadow: 0 0 30px rgba(0,255,157,0.5);
-        }
-
-        .cta-btn.visible {
-            opacity: 1;
-            transform: translateY(0);
-            pointer-events: auto;
-        }
-
-        .cta-btn:hover {
-            transform: scale(1.05);
-        }
-    </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
-    <div id="stage">
-        <canvas id="gl"></canvas>
-        
-        <div class="ui-layer">
-            <a href="https://Iphax-fr.vercel.app" target="_blank" class="cta-btn" id="cta">
-                Découvrir Iphax →
-            </a>
-        </div>
+  <!-- ============ 1. ÉCRAN D'INTRO ============ -->
+  <section id="intro-screen" class="screen intro-screen">
+    <div id="cards-background" class="cards-background" aria-hidden="true"></div>
+    <div class="intro-content">
+      <h1 class="game-title">ZERA</h1>
+      <button id="btn-join" class="btn-pill" type="button">Rejoindre le jeu</button>
+    </div>
+  </section>
+
+  <!-- ============ 2. ÉCRAN PSEUDO ============ -->
+  <section id="pseudo-screen" class="screen pseudo-screen hidden">
+    <div class="pseudo-content">
+      <h1 class="pseudo-title">ZERA</h1>
+      <p class="pseudo-subtitle">simple games with no registration required</p>
+
+      <input
+        id="pseudo-input"
+        class="pseudo-input"
+        type="text"
+        maxlength="16"
+        placeholder="Ton pseudo..."
+        autocomplete="off"
+      />
+      <div id="pseudo-error" class="pseudo-error">Choisis un pseudo pour jouer !</div>
+
+      <button id="btn-play" class="btn-pill" type="button">Jouer</button>
+    </div>
+  </section>
+
+  <!-- ============ 3. ÉCRAN SÉLECTION DE JEU ============ -->
+  <section id="select-screen" class="screen select-screen hidden">
+    <div class="select-header">
+      <h2 class="select-title">Sélectionne ton jeu !</h2>
+      <p id="select-subtitle" class="select-subtitle"></p>
     </div>
 
-    <script>
-        const canvas = document.getElementById('gl');
-        const gl = canvas.getContext('webgl', { alpha: false, premultipliedAlpha: false });
-        const cta = document.getElementById('cta');
+    <div id="carousel-stage" class="carousel-stage">
+      <!-- Z-Uno -->
+      <div class="carousel-card" data-index="0" data-game="uno">
+        <div class="preview-area preview-uno">
+          <div class="mini-uno u1"></div>
+          <div class="mini-uno u2"></div>
+          <div class="mini-uno u3"></div>
+        </div>
+        <div class="card-game-name">Z-Uno</div>
+        <div class="card-game-desc">Le classique des cartes colorées</div>
+      </div>
 
-        // Textes des scènes (Tu peux les modifier ici !)
-        const SCENES = [
-            "L'aide est un droit,\npas un luxe.",
-            "Personne ne devrait\navoir honte\nde demander de l'aide.",
-            "Iphax est là pour toi.\nÉcoute, soutien,\nservices pédiatriques.",
-            "Rejoins Iphax."
-        ];
+      <!-- Z-Skyjo -->
+      <div class="carousel-card" data-index="1" data-game="skyjo">
+        <div class="preview-area preview-skyjo">
+          <div class="mini-skyjo-card sk-purple">-1</div>
+          <div class="mini-skyjo-card sk-blue">0</div>
+          <div class="mini-skyjo-card sk-green">2</div>
+          <div class="mini-skyjo-card sk-yellow">5</div>
+          <div class="mini-skyjo-card sk-yellow">8</div>
+          <div class="mini-skyjo-card sk-red">12</div>
+        </div>
+        <div class="card-game-name">Z-Skyjo</div>
+        <div class="card-game-desc">Défausse tes cartes, fais les plus bas scores</div>
+      </div>
 
-        // Création d'un canvas 2D invisible pour dessiner le texte
-        const textCanvas = document.createElement('canvas');
-        const ctx = textCanvas.getContext('2d');
-        textCanvas.width = 1080;
-        textCanvas.height = 1920;
+      <!-- Coming Soon -->
+      <div class="carousel-card" data-index="2" data-game="soon">
+        <div class="preview-area preview-soon">
+          <div class="locked-card l1"></div>
+          <div class="locked-card l2"></div>
+          <div class="locked-card l3"></div>
+          <div class="soon-badge">Bientôt 🔒</div>
+        </div>
+        <div class="card-game-name">Coming Soon</div>
+        <div class="card-game-desc">~ de nouveaux jeux arrivent très bientôt !</div>
+      </div>
+    </div>
 
-        // Texture WebGL
-        const texture = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    <div class="carousel-controls">
+      <div class="arrows-row">
+        <button id="btn-prev" class="arrow-btn" type="button" aria-label="Précédent">←</button>
+        <button id="btn-next" class="arrow-btn" type="button" aria-label="Suivant">→</button>
+      </div>
+      <div id="nav-bar" class="nav-bar"></div>
+    </div>
+  </section>
 
-        // Fonction pour mettre à jour le texte dans la texture
-        function updateTextTexture(text) {
-            ctx.clearRect(0, 0, textCanvas.width, textCanvas.height);
-            
-            // Style du texte
-            ctx.fillStyle = "#ffffff";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.font = "bold 80px 'Segoe UI', system-ui, sans-serif";
-            ctx.shadowColor = "#00ff9d";
-            ctx.shadowBlur = 20;
+  <!-- ============ 4. LOBBY Z-SKYJO ============ -->
+  <section id="skyjo-lobby-screen" class="screen lobby-screen hidden">
+    <div id="skyjo-cards-bg" class="skyjo-cards-bg" aria-hidden="true"></div>
 
-            // Gestion des sauts de ligne
-            const lines = text.split('\n');
-            const lineHeight = 100;
-            const startY = (textCanvas.height / 2) - ((lines.length - 1) * lineHeight) / 2;
+    <button id="btn-back-select" class="back-btn" type="button" aria-label="Retour">
+      <svg viewBox="0 0 40 40" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+        <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+      </svg>
+    </button>
 
-            lines.forEach((line, index) => {
-                ctx.fillText(line, textCanvas.width / 2, startY + (index * lineHeight));
-            });
+    <header class="lobby-header">
+      <div class="lobby-brand">ZERA</div>
+      <h2 class="lobby-game-title">Z-Skyjo</h2>
+      <p class="lobby-game-desc">Retourne tes cartes, défausse et marque le moins de points possible.</p>
+    </header>
 
-            // Envoi au WebGL
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
-        }
+    <main class="lobby-center">
+      <div class="buddy-wrapper">
+        <div class="buddy-sway">
+          <svg class="buddy-svg" viewBox="0 0 200 240" width="190" height="228" fill="none">
+            <path d="M100 24 C126 23, 143 43, 142 68 C141 93, 124 110, 99 110 C75 110, 57 92, 58 67 C59 43, 76 25, 100 24 Z"
+                  fill="#fffdf8" stroke="#222a35" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M92 25 C95 18, 103 18, 107 26" stroke="#222a35" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="84" cy="64" r="4.2" fill="#222a35"/>
+            <circle cx="115" cy="65" r="4.2" fill="#222a35"/>
+            <path d="M86 81 C93 89, 105 89, 113 81" stroke="#222a35" stroke-width="3.8" stroke-linecap="round"/>
+            <ellipse cx="74" cy="75" rx="6" ry="3.5" fill="#f7a8b8" opacity="0.55"/>
+            <ellipse cx="125" cy="76" rx="6" ry="3.5" fill="#f7a8b8" opacity="0.55"/>
+            <path d="M100 110 C99 125, 100 140, 100 156" stroke="#222a35" stroke-width="5" stroke-linecap="round"/>
+            <path d="M100 128 C82 136, 69 151, 65 168" stroke="#222a35" stroke-width="4.6" stroke-linecap="round"/>
+            <path d="M100 128 C118 136, 131 151, 135 168" stroke="#222a35" stroke-width="4.6" stroke-linecap="round"/>
+            <circle cx="64" cy="170" r="4" fill="#fffdf8" stroke="#222a35" stroke-width="3"/>
+            <circle cx="136" cy="170" r="4" fill="#fffdf8" stroke="#222a35" stroke-width="3"/>
+            <path d="M100 156 C94 177, 88 195, 84 214" stroke="#222a35" stroke-width="4.8" stroke-linecap="round"/>
+            <path d="M100 156 C106 177, 112 195, 116 214" stroke="#222a35" stroke-width="4.8" stroke-linecap="round"/>
+            <path d="M84 214 C78 216, 74 218, 72 220" stroke="#222a35" stroke-width="4.4" stroke-linecap="round"/>
+            <path d="M116 214 C122 216, 126 218, 128 220" stroke="#222a35" stroke-width="4.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="buddy-shadow"></div>
+      </div>
+    </main>
 
-        // --- SHADERS ---
-        const vsSource = `
-            attribute vec2 a_position;
-            varying vec2 v_uv;
-            void main() {
-                gl_Position = vec4(a_position, 0.0, 1.0);
-                v_uv = a_position * 0.5 + 0.5;
-            }
-        `;
+    <nav class="lobby-dock" aria-label="Actions Z-Skyjo">
+      <button class="dock-btn" type="button" data-action="create">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="5" width="19" height="25" rx="4" transform="rotate(-4 17 17)"/>
+            <path d="M17.5 12 C17.2 15, 17.8 18, 17.2 22"/>
+            <path d="M13.8 17.2 C17 17, 20 17.3, 22 16.9"/>
+          </svg>
+        </span>
+        <span class="dock-label">Créer une partie</span>
+      </button>
 
-        const fsSource = `
-            precision highp float;
-            uniform vec2 u_resolution;
-            uniform float u_time;
-            uniform sampler2D u_texture;
-            uniform float u_opacity; // Fondu du texte
+      <button class="dock-btn" type="button" data-action="join">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 8 C11 14, 11 22, 13 28"/>
+            <path d="M14 18 C19 17.5, 24 18.3, 28 17.8"/>
+            <path d="M23 13 C25 15, 27 17, 29 18 C27 19.3, 25 21, 23 23"/>
+          </svg>
+        </span>
+        <span class="dock-label">Rejoindre une partie</span>
+      </button>
 
-            // Bruit pour le fond
-            float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float noise(vec2 p) {
-                vec2 i = floor(p); vec2 f = fract(p);
-                vec2 u = f * f * (3.0 - 2.0 * f);
-                return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-                           mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-            }
-            float fbm(vec2 p) {
-                float v = 0.0, a = 0.5;
-                for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
-                return v;
-            }
+      <button class="dock-btn" type="button" data-action="profile">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="13" r="5.2"/>
+            <path d="M8 29 C10 23, 14 21, 18 21 C22 21, 26 23, 28 29"/>
+          </svg>
+        </span>
+        <span class="dock-label">Profil et paramètres</span>
+      </button>
 
-            void main() {
-                vec2 uv = gl_FragCoord.xy / u_resolution;
-                // Corriger l'aspect ratio
-                float aspect = u_resolution.x / u_resolution.y;
-                vec2 p = vec2(uv.x * aspect, uv.y) * 4.0;
-                
-                float t = u_time * 0.2;
+      <button class="dock-btn" type="button" data-action="help">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 13 C12 8, 24 8, 24 14 C24 18, 18 19, 18 23"/>
+            <circle cx="18" cy="28" r="1.5" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="dock-label">Aide</span>
+      </button>
+    </nav>
+  </section>
 
-                // 1. Le fond fluide organique
-                vec2 q = vec2(fbm(p + vec2(0.0, t)), fbm(p + vec2(5.2, 1.3) - t));
-                vec2 r = vec2(fbm(p + 4.0 * q + vec2(1.7, 9.2) + 0.15 * t), fbm(p + 4.0 * q + vec2(8.3, 2.8) - 0.126 * t));
-                float f = fbm(p + 4.0 * r);
+  <!-- ============ 5. SALLE D'ATTENTE ============ -->
+  <section id="waiting-room-screen" class="screen waiting-screen hidden">
+    <div class="waiting-top">
+      <button id="btn-leave-room" class="back-btn" type="button" aria-label="Quitter la salle">
+        <svg viewBox="0 0 40 40" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
 
-                vec3 colA = vec3(0.02, 0.05, 0.1); // Bleu très foncé
-                vec3 colB = vec3(0.0, 0.4, 0.2);   // Vert sombre
-                vec3 bgColor = mix(colA, colB, f);
+      <div class="waiting-room-info">
+        <div class="waiting-room-title-row">
+          <h2 id="waiting-room-name" class="waiting-room-name">Salon</h2>
+          <span id="waiting-room-type" class="type-badge">Fun</span>
+        </div>
+        <div class="waiting-code-row">
+          <span class="waiting-code-label">Code :</span>
+          <span id="waiting-room-code" class="waiting-code">SKY-0000</span>
+          <button id="btn-copy-code" class="copy-btn" type="button">Copier</button>
+        </div>
+      </div>
+    </div>
 
-                // 2. Le texte (Texture)
-                // On récupère la couleur du texte dessiné en 2D
-                vec4 textColor = texture2D(u_texture, uv);
-                
-                // On ajoute un effet de distorsion sur les coordonnées du texte
-                vec2 distordedUv = uv + (vec2(f, fbm(p + 4.0 * r)) - 0.5) * 0.05;
-                vec4 textDistorded = texture2D(u_texture, distordedUv);
+    <div id="waiting-slots" class="waiting-slots"></div>
 
-                // On combine le texte net et le texte distordu selon l'opacité
-                float textMask = mix(textDistorded.r, textColor.r, u_opacity) * u_opacity;
+    <div class="waiting-bottom">
+      <button id="btn-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
+      <div id="waiting-host-note" class="waiting-host-note hidden">
+        En attente du lancement par l'hôte...
+      </div>
+    </div>
+  </section>
 
-                // Mélange final
-                vec3 finalColor = mix(bgColor, vec3(1.0), textMask);
-                
-                // Halo vert autour du texte
-                finalColor += vec3(0.0, 1.0, 0.6) * textMask * 0.5;
+  <!-- ============ MODALE CRÉER UNE PARTIE ============ -->
+  <div id="modal-create" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="modal-close" data-close-modal="modal-create" type="button" aria-label="Fermer">✕</button>
+      <h3 class="modal-title">Créer une partie</h3>
 
-                gl_FragColor = vec4(finalColor, 1.0);
-            }
-        `;
+      <div class="form-group">
+        <label class="form-label">Visibilité</label>
+        <div class="segmented" id="create-visibility">
+          <button type="button" class="seg-btn active" data-value="public">Publique</button>
+          <button type="button" class="seg-btn" data-value="private">Privé</button>
+        </div>
+      </div>
 
-        // Compilation
-        function createShader(gl, type, source) {
-            const shader = gl.createShader(type);
-            gl.shaderSource(shader, source);
-            gl.compileShader(shader);
-            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-                console.error(gl.getShaderInfoLog(shader));
-                return null;
-            }
-            return shader;
-        }
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Joueurs max</label>
+          <div class="stepper" id="create-max-players">
+            <button type="button" class="step-btn" data-step="-1">−</button>
+            <span class="step-val" id="val-max-players">4</span>
+            <button type="button" class="step-btn" data-step="1">+</button>
+          </div>
+        </div>
 
-        const vertexShader = createShader(gl, gl.VERTEX_SHADER, vsSource);
-        const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fsSource);
-        const program = gl.createProgram();
-        gl.attachShader(program, vertexShader);
-        gl.attachShader(program, fragmentShader);
-        gl.linkProgram(program);
-        gl.useProgram(program);
+        <div class="form-group">
+          <label class="form-label">Bots</label>
+          <div class="stepper" id="create-bots">
+            <button type="button" class="step-btn" data-step="-1">−</button>
+            <span class="step-val" id="val-bots">1</span>
+            <button type="button" class="step-btn" data-step="1">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-hint" id="create-players-hint">1 humain (toi) + 1 bot · 2/4 places</div>
 
-        // Buffer
-        const positionBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-        const positionLocation = gl.getAttribLocation(program, 'a_position');
-        gl.enableVertexAttribArray(positionLocation);
-        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+      <div class="form-group">
+        <label class="form-label">Nom du salon</label>
+        <input id="create-room-name" class="text-input" type="text" maxlength="24" placeholder="Ex : La table du soir" />
+      </div>
 
-        // Uniforms
-        const uResolution = gl.getUniformLocation(program, 'u_resolution');
-        const uTime = gl.getUniformLocation(program, 'u_time');
-        const uTexture = gl.getUniformLocation(program, 'u_texture');
-        const uOpacity = gl.getUniformLocation(program, 'u_opacity');
+      <div class="form-group">
+        <label class="form-label">Type de partie</label>
+        <div class="segmented" id="create-type">
+          <button type="button" class="seg-btn active" data-value="Fun">Fun</button>
+          <button type="button" class="seg-btn" data-value="Sérieux">Sérieux</button>
+        </div>
+      </div>
 
-        // Resize
-        function resize() {
-            const rect = canvas.getBoundingClientRect();
-            canvas.width = rect.width * Math.min(window.devicePixelRatio, 2);
-            canvas.height = rect.height * Math.min(window.devicePixelRatio, 2);
-            gl.viewport(0, 0, canvas.width, canvas.height);
-        }
-        window.addEventListener('resize', resize);
-        resize();
+      <button id="btn-confirm-create" class="btn-pill modal-submit" type="button">Créer la partie</button>
+    </div>
+  </div>
 
-        // --- LOGIQUE D'ANIMATION ---
-        let sceneIndex = 0;
-        let sceneStartTime = performance.now();
-        const SCENE_DURATION = 5000; // 5 secondes par scène
-        let currentOpacity = 0;
+  <!-- ============ MODALE REJOINDRE UNE PARTIE ============ -->
+  <div id="modal-join" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-wide">
+      <button class="modal-close" data-close-modal="modal-join" type="button" aria-label="Fermer">✕</button>
+      <h3 class="modal-title">Rejoindre une partie</h3>
 
-        // Initialiser le premier texte
-        updateTextTexture(SCENES[0]);
+      <div class="join-tabs" id="join-tabs">
+        <button type="button" class="join-tab active" data-tab="public">Publique</button>
+        <button type="button" class="join-tab" data-tab="private">Privé</button>
+      </div>
 
-        const startTime = performance.now();
+      <div id="join-room-list" class="join-room-list"></div>
+    </div>
+  </div>
 
-        function render(now) {
-            const time = (now - startTime) / 1000;
-            const elapsed = now - sceneStartTime;
+  <!-- ============ SOUS-POPUP CODE PRIVÉ ============ -->
+  <div id="modal-private-code" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-small">
+      <h3 class="modal-title">Code de la salle</h3>
+      <p id="private-code-room-name" class="private-code-room-name"></p>
+      <input id="private-code-input" class="text-input" type="text" maxlength="12" placeholder="Ex : SKY-1234" autocomplete="off" />
+      <div id="private-code-error" class="pseudo-error">Code incorrect, réessaie !</div>
+      <div class="modal-actions-row">
+        <button id="btn-cancel-private-code" class="btn-secondary" type="button">Annuler</button>
+        <button id="btn-validate-private-code" class="btn-pill btn-small" type="button">Valider</button>
+      </div>
+    </div>
+  </div>
 
-            // Gestion des scènes
-            if (elapsed > SCENE_DURATION) {
-                sceneIndex = (sceneIndex + 1) % SCENES.length;
-                sceneStartTime = now;
-                updateTextTexture(SCENES[sceneIndex]);
-                
-                // Cacher le bouton à chaque changement de scène
-                cta.classList.remove('visible');
-            }
+  <div id="toast" class="toast"></div>
 
-            // Animation d'opacité (Fondu entrant et sortant)
-            const progress = elapsed / SCENE_DURATION;
-            
-            if (progress < 0.2) {
-                // Fondu entrant
-                currentOpacity = progress / 0.2;
-            } else if (progress > 0.8) {
-                // Fondu sortant
-                currentOpacity = 1.0 - ((progress - 0.8) / 0.2);
-            } else {
-                currentOpacity = 1.0;
-            }
-
-            // Afficher le bouton à la dernière scène
-            if (sceneIndex === SCENES.length - 1 && progress > 0.5) {
-                cta.classList.add('visible');
-            }
-
-            // Rendu
-            gl.uniform2f(uResolution, canvas.width, canvas.height);
-            gl.uniform1f(uTime, time);
-            gl.uniform1f(uOpacity, currentOpacity);
-            
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.uniform1i(uTexture, 0);
-
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            requestAnimationFrame(render);
-        }
-
-        requestAnimationFrame(render);
-
-    </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="script.js"></script>
 </body>
 </html>
