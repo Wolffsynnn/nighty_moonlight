@@ -530,6 +530,9 @@
       const myTurn = unoState.turn === unoMyIndex; if (!myTurn) return;
       if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
   
+          // Garde-fou anti-course : si l'état n'est pas le mien, on ignore
+    if (window.supabaseClient && unoCurrentRoom && !unoIsHost && unoState.turn !== unoMyIndex) return;
+
       if (unoState.pendingDraw > 0) {
         drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
         const count = unoState.pendingDraw; const type = unoState.pendingDrawType;
@@ -598,12 +601,25 @@
       clearTimeout(unoBotTimer); if (!unoState || !isBotTurn(unoState)) return;
       if (window.supabaseClient && unoCurrentRoom && !unoIsHost) return;
       unoBotTimer = setTimeout(runUnoBotStep, 900);
+          // Ne pas lancer le bot si un joueur humain a une carte piochée en attente
+    if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) {
+        clearTimeout(unoBotTimer);
+        unoBotTimer = setTimeout(scheduleUnoBotIfNeeded, 500);
+        return;
+      }
     }
   
     function runUnoBotStep() {
       if (!unoState || !isBotTurn(unoState)) return;
       const botIdx = unoState.turn; const bot = unoState.players[botIdx];
       const rules = unoState.rules || {};
+          // 🔒 Garde-fou anti-course : on attend que le joueur humain ait fini son action
+    if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) {
+        // Le joueur humain est en train de choisir (carte piochée en attente) → on repousse
+        clearTimeout(unoBotTimer);
+        unoBotTimer = setTimeout(runUnoBotStep, 600);
+        return;
+      }
   
       if (unoState.pendingDraw > 0) {
         const playable = bot.hand.findIndex((c) => isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, rules));
@@ -1015,7 +1031,18 @@
               if (idx !== -1) unoMyIndex = idx;
               const screen = document.getElementById("uno-screen");
               if (screen.classList.contains("hidden")) enterUnoGameScreen(state);
-              else { unoState = state; renderUnoGame(); }
+              else {
+                // Si j'ai une carte piochée en attente de décision, je n'écrase PAS mon état local
+                const myPending = unoState && unoState.pendingDrawn !== null && unoState.pendingDrawn !== false;
+                if (myPending && state.turn !== unoMyIndex) {
+                  // L'état reçu vient d'un autre joueur pendant que je choisissais
+                  // On garde notre état local, on affiche juste le message de l'autre
+                  if (unoState) unoState.message = state.message || unoState.message;
+                  renderUnoGame();
+                } else {
+                  unoState = state; renderUnoGame();
+                }
+              }
             }
           }).subscribe();
     }
