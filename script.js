@@ -816,7 +816,9 @@ function initApp() {
         is_host: true,
       }];
 
-      const botNames = ["Bot Mia", "Bot Tom", "Bot Léa"];
+      const BOT_POOL = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
+      const shuffledBots = [...BOT_POOL].sort(() => Math.random() - 0.5);
+      const botNames = shuffledBots;
       for (let i = 0; i < createBots; i++) {
         playersToInsert.push({
           room_id: insertedRoom.id,

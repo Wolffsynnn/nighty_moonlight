@@ -9,6 +9,8 @@
       "9": 10, "10": 10, "11": 10, "12": 10,
     };
   
+    const BOT_NAMES = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
+  
     function skyjoColor(val) {
       if (val < 0) return "#9f7aea";
       if (val === 0) return "#63b3ed";
@@ -60,7 +62,7 @@
         const cards = [];
         for (let i = 0; i < 12; i++) cards.push(makeCard(deck.pop().val));
         players.push({
-          name: idx === 1 ? "Bot Skyjo" : "Joueur",
+          name: idx === 1 ? BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] : "Joueur",
           isBot: idx === 1,
           isHost: false,
           score: 0,
@@ -116,6 +118,7 @@
     }
   
     let gameChannel = null;
+    let gameChannelRoomId = null;
     let currentRoomId = null;
     let gameState = null;
     let myIndex = 0;
@@ -157,7 +160,6 @@
       if (!pOpp || !nOpp) return null;
       const prefix = nOpp.isBot ? "🤖" : "🧑";
   
-      // Révélation initiale
       const prevRev = countRevealed(pOpp);
       const nextRev = countRevealed(nOpp);
       if (prevRev < nextRev && next.phase === "reveal") {
@@ -171,13 +173,11 @@
         return `🏁 Manche terminée !`;
       }
   
-      // Pioche / prise défausse
       if (!prev.hasDrawn && next.hasDrawn && next.turn === oppIdx) {
         if (next.drawnFrom === "discard") return `${prefix} ${nOpp.name} a pris la défausse`;
         return `${prefix} ${nOpp.name} a pioché une carte`;
       }
   
-      // Remplacement ou jet + retournement
       if (prev.hasDrawn && !next.hasDrawn && prev.turn === oppIdx) {
         let valueChanged = false;
         for (let i = 0; i < 12; i++) {
@@ -264,7 +264,6 @@
         const extraClasses = [];
         if (glow) extraClasses.push("playable-glow");
   
-        // Détection des changements pour les animations
         const prevCard = prevPlayer && prevPlayer.cards ? prevPlayer.cards[idx] : null;
         if (prevCard) {
           if (!prevCard.removed && card.removed) {
@@ -339,7 +338,6 @@
   
       const myTurnNow = gameState.phase !== "finished" && gameState.turn === myIndex;
   
-      // Bandeau d'action adverse
       if (prevState) {
         const oppAction = describeOpponentAction(prevState, gameState, oppIdx);
         if (oppAction) showActionBanner(oppAction);
@@ -416,17 +414,23 @@
   
       // Carte piochée au centre + bouton Jeter
       const drawnEl = document.getElementById("game-drawn-card");
+      const drawnZone = document.querySelector(".center-drawn-zone");
       const btnDiscardDrawn = document.getElementById("btn-discard-drawn");
-      const canDiscardDrawn = isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
-        gameState.drawnCard && !gameState.mustRevealAfterDiscard;
+      const hasDrawnCard = !!(gameState.hasDrawn && gameState.drawnCard);
   
-      if (gameState.hasDrawn && gameState.drawnCard) {
+      if (hasDrawnCard) {
         drawnEl.classList.remove("hidden");
         drawnEl.style.background = gameState.drawnCard.color;
         drawnEl.textContent = gameState.drawnCard.val;
       } else {
         drawnEl.classList.add("hidden");
       }
+      if (drawnZone) {
+        drawnZone.classList.toggle("hidden", !hasDrawnCard);
+      }
+  
+      const canDiscardDrawn = isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
+        gameState.drawnCard && !gameState.mustRevealAfterDiscard;
   
       if (canDiscardDrawn) {
         btnDiscardDrawn.classList.remove("hidden");
@@ -490,7 +494,6 @@
       }
   
       const otherIdx = actorIdx === 0 ? 1 : 0;
-      const other = newState.players[otherIdx];
   
       if (newState.endingPlayer !== null && actorIdx !== newState.endingPlayer) {
         newState.phase = "finished";
@@ -515,6 +518,7 @@
         return newState;
       }
   
+      const other = newState.players[otherIdx];
       newState.turn = otherIdx;
       newState.hasDrawn = false;
       newState.drawnFrom = null;
@@ -832,11 +836,15 @@
     }
   
     function subscribeToGameRoom(roomId) {
+      if (!window.supabaseClient || !roomId) return;
+      // Anti double-abonnement sur le même salon
+      if (gameChannel && gameChannelRoomId === roomId) return;
       if (gameChannel && window.supabaseClient) {
         window.supabaseClient.removeChannel(gameChannel);
+        gameChannel = null;
       }
-      if (!window.supabaseClient || !roomId) return;
   
+      gameChannelRoomId = roomId;
       gameChannel = window.supabaseClient
         .channel("skyjo-game-" + roomId)
         .on(
@@ -848,10 +856,10 @@
               const screen = document.getElementById("game-screen");
               if (screen.classList.contains("hidden")) {
                 myIndex = row.game_state.players[0].name === (window.playerPseudo || "") ? 0 : 1;
-                enterGameScreen(row.game_state);
+                enterGameScreen(structuredClone(row.game_state));
               } else {
                 const prev = gameState;
-                gameState = row.game_state;
+                gameState = structuredClone(row.game_state);
                 renderGame(prev);
                 maybeAwardCoins();
               }
@@ -865,6 +873,7 @@
       if (gameChannel && window.supabaseClient) {
         window.supabaseClient.removeChannel(gameChannel);
         gameChannel = null;
+        gameChannelRoomId = null;
       }
       document.getElementById("game-round-overlay").classList.add("hidden");
       document.getElementById("game-screen").classList.add("hidden");
@@ -878,15 +887,8 @@
       const btnLeaveGame = document.getElementById("btn-leave-game");
       if (btnLeaveGame) btnLeaveGame.addEventListener("click", exitGameToLobby);
   
-      const btnNextRound = document.getElementById("btn-next-round");
-      if (btnNextRound) {
-        btnNextRound.addEventListener("click", () => {
-          if (!gameState) return;
-          const isGameOver = gameState.players.some((p) => p.score >= 100);
-          if (isGameOver) exitGameToLobby();
-          else startNextRound(gameState.roundStarter === 0 ? 1 : 0);
-        });
-      }
+      // NB : le bouton "Manche suivante" est géré UNIQUEMENT dans renderRoundOverlay()
+      // (via btn.onclick) → pas de addEventListener ici, sinon double-tir.
   
       const btnRules = document.getElementById("btn-game-rules");
       const rulesModal = document.getElementById("game-rules-modal");

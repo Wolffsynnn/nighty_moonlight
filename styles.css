@@ -1901,3 +1901,27 @@
   .my-zone.active-turn .skyjo-grid {
     animation: zoneBounce 1.6s ease-in-out infinite;
   }
+
+  /* ==========================================
+   CORRECTIFS : COLONNES ANNULÉES + ZONE CENTRALE
+========================================== */
+.skyjo-card.card-removed {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: transparent !important;
+  }
+  
+  /* Cache complètement la carte centrale tant qu'on n'a pas pioché */
+  .drawn-card.hidden,
+  #game-drawn-card.hidden {
+    display: none !important;
+  }
+  
+  /* Zone "carte piochée" totalement masquée quand vide */
+  .center-drawn-zone.hidden {
+    display: none !important;
+  }
