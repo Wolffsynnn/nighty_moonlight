@@ -1,6 +1,6 @@
 /* ==========================================
-   Z-UNO — Version bêta finale
-   Règles complètes + Bot + Z-Uno + K-Boom
+   Z-UNO — Version complète
+   Règles + Bot + Z-Uno + Multi Supabase
 ========================================== */
 (function () {
     // ----- Constantes -----
@@ -39,10 +39,7 @@
         push("wild", "wild", null);
         push("wild", "wild4", null);
       }
-      // +5 maison : 1 par couleur
-      for (const color of UNO_COLORS) {
-        push(color, "draw5", null);
-      }
+      for (const color of UNO_COLORS) push(color, "draw5", null);
       return deck;
     }
   
@@ -137,6 +134,12 @@
     let unoPendingCounter = null;
     let unoColorCallback = null;
   
+    // Multi
+    let unoRoomChannel = null;
+    let unoCurrentRoom = null;
+    let unoIsHost = false;
+    let unoWaitingChannel = null;
+  
     /* ==========================================
        RENDU
     ========================================== */
@@ -194,47 +197,29 @@
       });
     }
   
-    function onUnoDrawCard() {
-        if (!unoState || unoState.phase !== "playing") return;
-        const myTurn = unoState.turn === unoMyIndex;
-        if (!myTurn || unoState.pendingDrawn !== null) return;
-    
-        // Cumul en cours → on pioche tout et on passe (ou rejoue selon type)
-        if (unoState.pendingDraw > 0) {
-          drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
-          const type = unoState.pendingDrawType;
-          unoState.pendingDraw = 0;
-          unoState.pendingDrawType = null;
-          advanceTurn(unoState, type === "heavy" ? 1 : 0);
-          unoState.message = `Tu as pioché ${type === "heavy" ? "et passé ton tour" : ""}.`;
-          unoSyncState();
-          renderUnoGame();
-          return;
-        }
-    
-        // Pioche normale : pioche jusqu'à trouver une carte jouable
-        let foundPlayableIdx = -1;
-        let attempts = 0;
-        while (foundPlayableIdx === -1 && unoState.deck.length > 0 && attempts < 20) {
-          const card = unoState.deck.pop();
-          unoState.players[unoMyIndex].hand.push(card);
-          const idx = unoState.players[unoMyIndex].hand.length - 1;
-          if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) foundPlayableIdx = idx;
-          attempts++;
-        }
-    
-        if (foundPlayableIdx !== -1) {
-          unoState.pendingDrawn = foundPlayableIdx;
-          unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
-        } else {
-          // Aucune carte jouable → tour passé automatiquement
-          unoState.pendingDrawn = null;
-          advanceTurn(unoState, 0);
-          unoState.message = "Aucune carte jouable : tour passé.";
-        }
-        unoSyncState();
-        renderUnoGame();
-      }
+    function renderUnoHand() {
+      const handEl = document.getElementById("uno-my-hand");
+      if (!handEl || !unoState) return;
+      handEl.innerHTML = "";
+      const me = unoState.players[unoMyIndex];
+      const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
+  
+      me.hand.forEach((card, cardIdx) => {
+        const canPlay = myTurn &&
+          isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
+        const isJustDrawn = unoState.pendingDrawn === cardIdx;
+        const el = buildUnoCardEl(card, {
+          extraClasses: [
+            "uno-hand-card",
+            canPlay ? "playable" : "disabled",
+            isJustDrawn ? "just-drawn" : "",
+          ],
+          clickable: canPlay,
+          onClick: () => onUnoPlayCard(cardIdx),
+        });
+        handEl.appendChild(el);
+      });
+    }
   
     function renderUnoCenter() {
       const deckEl = document.getElementById("uno-deck");
@@ -245,7 +230,7 @@
       deckEl.className = "uno-card uno-deck-card back";
       deckEl.textContent = "";
       const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
-      const canDraw = myTurn && !unoState.pendingDrawn;
+      const canDraw = myTurn && (unoState.pendingDrawn === null || unoState.pendingDrawn === false);
       if (canDraw) {
         deckEl.classList.add("clickable");
         deckEl.onclick = () => onUnoDrawCard();
@@ -280,6 +265,8 @@
       if (myPill) myPill.classList.toggle("hidden", !myTurn);
       if (myZone) myZone.classList.toggle("active-turn", myTurn);
   
+      const hasDrawn = unoState.pendingDrawn !== null && unoState.pendingDrawn !== false;
+  
       if (instrEl) {
         if (unoState.phase !== "playing") {
           instrEl.textContent = "Manche terminée !";
@@ -287,34 +274,20 @@
           instrEl.textContent = `⏳ Au tour de ${unoState.players[unoState.turn].name}...`;
         } else if (unoState.pendingDraw > 0) {
           instrEl.textContent = `👉 Cumul en cours : +${unoState.pendingDraw}. Joue un + compatible ou clique sur la pioche pour tout prendre.`;
-        } else if (unoState.pendingDrawn) {
-          instrEl.textContent = "👉 Tu as pioché : joue-la si elle est jouable, sinon ton tour passe.";
+        } else if (hasDrawn) {
+          instrEl.textContent = "👉 Tu as pioché : joue la carte piochée si elle est jouable, sinon clique sur « Passer ».";
         } else {
           instrEl.textContent = "👉 Clique sur une carte jouable (halo vert) ou sur la Pioche pour piocher.";
         }
       }
+  
       const btnPass = document.getElementById("btn-uno-pass");
       if (btnPass) {
-        const showPass = unoState.phase === "playing" &&
-          unoState.turn === unoMyIndex &&
-          unoState.pendingDrawn !== null;
+        const showPass = unoState.phase === "playing" && myTurn && hasDrawn;
         btnPass.classList.toggle("hidden", !showPass);
       }
     }
   
-    function onUnoPassClick() {
-        if (!unoState || unoState.phase !== "playing") return;
-        const myTurn = unoState.turn === unoMyIndex;
-        if (!myTurn) return;
-        if (unoState.pendingDrawn === null) return; // pas en attente de décision
-    
-        unoState.pendingDrawn = null;
-        advanceTurn(unoState, 0);
-        unoState.message = "Tu passes ton tour.";
-        unoSyncState();
-        renderUnoGame();
-      }
-
     function renderUnoGame() {
       if (!unoState) return;
       document.getElementById("uno-my-name").textContent = unoState.players[unoMyIndex].name + " (Toi)";
@@ -433,12 +406,12 @@
     }
   
     /* ==========================================
-       INTERACTIONS
+       INTERACTIONS JOUEUR
     ========================================== */
   
     function onUnoPlayCard(cardIdx) {
       if (!unoState || unoState.phase !== "playing") return;
-      const myTurn = unoState.turn === unoMyIndex && !unoState.pendingDrawn;
+      const myTurn = unoState.turn === unoMyIndex;
       if (!myTurn) return;
   
       const me = unoState.players[unoMyIndex];
@@ -449,29 +422,35 @@
       if (isWildCard(card)) {
         openUnoColorPicker((chosenColor) => {
           me.hand.splice(cardIdx, 1);
+          unoState.pendingDrawn = null;
           unoState.discardTop = card;
           unoState.currentColor = chosenColor;
-          if (me.hand.length === 0) { checkRoundEnd(unoState); renderUnoGame(); return; }
+          if (me.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
           applyEffect(unoState, card, unoMyIndex);
           onAfterPlayCheckUno(unoMyIndex);
+          unoSyncState();
           renderUnoGame();
         });
         return;
       }
   
       me.hand.splice(cardIdx, 1);
+      unoState.pendingDrawn = null;
       unoState.discardTop = card;
-      if (me.hand.length === 0) { checkRoundEnd(unoState); renderUnoGame(); return; }
+      if (me.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
       applyEffect(unoState, card, unoMyIndex);
       onAfterPlayCheckUno(unoMyIndex);
+      unoSyncState();
       renderUnoGame();
     }
   
     function onUnoDrawCard() {
       if (!unoState || unoState.phase !== "playing") return;
-      const myTurn = unoState.turn === unoMyIndex && !unoState.pendingDrawn;
+      const myTurn = unoState.turn === unoMyIndex;
       if (!myTurn) return;
+      if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
   
+      // Cumul en cours
       if (unoState.pendingDraw > 0) {
         drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
         const type = unoState.pendingDrawType;
@@ -479,24 +458,44 @@
         unoState.pendingDrawType = null;
         advanceTurn(unoState, type === "heavy" ? 1 : 0);
         unoState.message = `Tu as pioché ${type === "heavy" ? "et passé ton tour" : ""}.`;
+        unoSyncState();
         renderUnoGame();
         return;
       }
   
-      let foundPlayable = false;
+      // Pioche normale : pioche jusqu'à trouver une carte jouable
+      let foundPlayableIdx = -1;
       let attempts = 0;
-      while (!foundPlayable && unoState.deck.length > 0 && attempts < 10) {
+      while (foundPlayableIdx === -1 && unoState.deck.length > 0 && attempts < 20) {
         const card = unoState.deck.pop();
         unoState.players[unoMyIndex].hand.push(card);
-        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) foundPlayable = true;
+        const idx = unoState.players[unoMyIndex].hand.length - 1;
+        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) foundPlayableIdx = idx;
         attempts++;
       }
-      unoState.pendingDrawn = true;
-      unoState.message = foundPlayable ? "Carte piochée : joue-la ou passe." : "Aucune carte jouable : tour passé.";
-      if (!foundPlayable) {
+  
+      if (foundPlayableIdx !== -1) {
+        unoState.pendingDrawn = foundPlayableIdx;
+        unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
+      } else {
         unoState.pendingDrawn = null;
         advanceTurn(unoState, 0);
+        unoState.message = "Aucune carte jouable : tour passé.";
       }
+      unoSyncState();
+      renderUnoGame();
+    }
+  
+    function onUnoPassClick() {
+      if (!unoState || unoState.phase !== "playing") return;
+      const myTurn = unoState.turn === unoMyIndex;
+      if (!myTurn) return;
+      if (unoState.pendingDrawn === null || unoState.pendingDrawn === false) return;
+  
+      unoState.pendingDrawn = null;
+      advanceTurn(unoState, 0);
+      unoState.message = "Tu passes ton tour.";
+      unoSyncState();
       renderUnoGame();
     }
   
@@ -533,6 +532,7 @@
       clearTimeout(unoBotTimer);
       if (!unoState) return;
       if (!isBotTurn(unoState)) return;
+      if (window.supabaseClient && unoCurrentRoom && !unoIsHost) return; // seul l'hôte fait jouer les bots
       unoBotTimer = setTimeout(runUnoBotStep, 900);
     }
   
@@ -555,9 +555,10 @@
           } else {
             unoState.currentColor = card.color;
           }
-          if (bot.hand.length === 0) { checkRoundEnd(unoState); renderUnoGame(); return; }
+          if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
           applyEffect(unoState, card, botIdx);
           onAfterPlayCheckUno(botIdx);
+          unoSyncState();
           renderUnoGame();
           return;
         }
@@ -566,6 +567,7 @@
         unoState.pendingDraw = 0;
         unoState.pendingDrawType = null;
         advanceTurn(unoState, type === "heavy" ? 1 : 0);
+        unoSyncState();
         renderUnoGame();
         return;
       }
@@ -584,9 +586,10 @@
         } else {
           unoState.currentColor = card.color;
         }
-        if (bot.hand.length === 0) { checkRoundEnd(unoState); renderUnoGame(); return; }
+        if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
         applyEffect(unoState, card, botIdx);
         onAfterPlayCheckUno(botIdx);
+        unoSyncState();
         renderUnoGame();
         return;
       }
@@ -605,6 +608,7 @@
       } else {
         unoState.message = `${bot.name} a pioché`;
       }
+      unoSyncState();
       renderUnoGame();
     }
   
@@ -657,6 +661,7 @@
           faulty.saidUno = true;
           drawCardsTo(unoState, faultyIdx, 2);
           unoState.message = `🤖 ${p.name} a contré Z-Uno ! ${faulty.name} pioche 2 cartes.`;
+          unoSyncState();
           renderUnoGame();
         }, 2000);
         unoCounterTimers.push(t);
@@ -695,6 +700,7 @@
         unoState.message = `🧑 Tu as contré Z-Uno ! ${f.name} pioche 2 cartes.`;
         unoPendingCounter = null;
         hideHumanCounterButton();
+        unoSyncState();
         renderUnoGame();
       };
       btn.classList.remove("hidden");
@@ -716,6 +722,7 @@
       unoPendingCounter = null;
       showUnoKBoom(me.name);
       unoState.message = `${me.name} a dit Z-Uno !`;
+      unoSyncState();
       renderUnoGame();
     }
   
@@ -813,19 +820,269 @@
       }));
       const prevScores = unoState.players.map((p) => p.score);
       unoState = createUnoInitialState(playersRaw, prevScores);
+      unoSyncState();
       renderUnoGame();
     }
   
     function exitUnoToLobby() {
       clearTimeout(unoBotTimer);
       clearUnoSayTimers();
+      if (unoRoomChannel && window.supabaseClient) {
+        window.supabaseClient.removeChannel(unoRoomChannel);
+        unoRoomChannel = null;
+      }
       document.getElementById("uno-round-overlay").classList.add("hidden");
       document.getElementById("uno-screen").classList.add("hidden");
-      document.getElementById("skyjo-lobby-screen").classList.remove("hidden");
+      document.getElementById("uno-lobby-screen").classList.remove("hidden");
+      updateUnoLobbyAvatar();
     }
   
     /* ==========================================
-       POINT D'ENTRÉE TEST
+       MULTI-JOUEURS (Supabase + Lobby)
+    ========================================== */
+  
+    function unoGenCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let s = "";
+      for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      return `UNO-${s}`;
+    }
+  
+    window.openUnoLobby = function () {
+      const selectScreen = document.getElementById("select-screen");
+      const lobbyScreen = document.getElementById("uno-lobby-screen");
+      if (selectScreen) selectScreen.classList.add("hidden");
+      if (lobbyScreen) lobbyScreen.classList.remove("hidden");
+      buildUnoLobbyBackground();
+      updateUnoLobbyAvatar();
+    };
+  
+    function buildUnoLobbyBackground() {
+      const container = document.getElementById("uno-cards-bg");
+      if (!container) return;
+      container.innerHTML = "";
+      const colors = ["#f56565", "#ecc94b", "#68d391", "#63b3ed"];
+      for (let i = 0; i < 22; i++) {
+        const card = document.createElement("div");
+        card.className = "skyjo-bg-card";
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        card.style.background = color;
+        card.dataset.val = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+2", "⊘", "⇄"][Math.floor(Math.random() * 13)];
+        card.style.setProperty("--rot", `${Math.random() * 84 - 42}deg`);
+        card.style.setProperty("--scale", (0.7 + Math.random() * 0.55).toFixed(2));
+        card.style.left = `${Math.random() * 92}%`;
+        card.style.top = `${Math.random() * 90}%`;
+        card.style.animationDuration = `${5.5 + Math.random() * 4.5}s`;
+        card.style.animationDelay = `${Math.random() * 3.5}s`;
+        container.appendChild(card);
+      }
+    }
+  
+    function updateUnoLobbyAvatar() {
+      const el = document.getElementById("uno-lobby-avatar");
+      if (el && window.renderAvatarSVG) el.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
+    }
+  
+    async function unoCreateRoom(visibility, maxPlayers, bots, roomName, type) {
+      if (!window.supabaseClient) { showToast("Supabase non chargé"); return; }
+      const hostName = window.playerPseudo || "Joueur";
+      const code = unoGenCode();
+      const name = roomName || `Salon de ${hostName}`;
+  
+      const { data: room, error } = await window.supabaseClient
+        .from("rooms")
+        .insert([{ name, code, host: hostName, type, is_private: visibility === "private", max_players: maxPlayers, status: "waiting" }])
+        .select().single();
+      if (error) { showToast("Erreur : " + error.message); return; }
+  
+      const playersToInsert = [{ room_id: room.id, name: hostName, is_bot: false, is_host: true, avatar: window.playerAvatar || {} }];
+      const shuffled = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+      for (let i = 0; i < bots; i++) {
+        playersToInsert.push({ room_id: room.id, name: shuffled[i % shuffled.length], is_bot: true, is_host: false, avatar: {} });
+      }
+      const { error: pErr } = await window.supabaseClient.from("room_players").insert(playersToInsert);
+      if (pErr) { showToast("Erreur joueurs : " + pErr.message); return; }
+  
+      unoCurrentRoom = { ...room, game_kind: "uno" };
+      unoIsHost = true;
+      openUnoWaitingRoom(unoCurrentRoom);
+    }
+  
+    async function unoJoinRoom(room) {
+      if (!window.supabaseClient) { showToast("Supabase non chargé"); return; }
+      const pseudo = window.playerPseudo || "Joueur";
+      const alreadyIn = (room.players || []).some((p) => !p.is_bot && p.name === pseudo);
+      if (!alreadyIn) {
+        const { error } = await window.supabaseClient.from("room_players").insert([{
+          room_id: room.id, name: pseudo, is_bot: false, is_host: false, avatar: window.playerAvatar || {},
+        }]);
+        if (error) { showToast("Erreur : " + error.message); return; }
+      }
+      unoCurrentRoom = { ...room, game_kind: "uno" };
+      unoIsHost = false;
+      openUnoWaitingRoom(unoCurrentRoom);
+    }
+  
+    function openUnoWaitingRoom(room) {
+      const screen = document.getElementById("uno-waiting-screen");
+      const lobby = document.getElementById("uno-lobby-screen");
+      document.getElementById("uno-waiting-room-name").textContent = room.name;
+      document.getElementById("uno-waiting-room-type").textContent = room.type;
+      document.getElementById("uno-waiting-room-code").textContent = room.code || "";
+      document.getElementById("uno-waiting-code-row").classList.toggle("hidden", !room.is_private);
+      unoRefreshWaitingPlayers();
+      unoUpdateWaitingControls();
+      unoSubscribeWaitingRoom(room);
+      if (lobby) lobby.classList.add("hidden");
+      if (screen) screen.classList.remove("hidden");
+      unoWatchRoomForGameStart(room);
+    }
+  
+    async function unoRefreshWaitingPlayers() {
+      if (!unoCurrentRoom || !window.supabaseClient) return;
+      const { data, error } = await window.supabaseClient
+        .from("room_players").select("*").eq("room_id", unoCurrentRoom.id)
+        .order("created_at", { ascending: true });
+      if (!error && data) {
+        unoCurrentRoom.players = data.map((p) => ({ name: p.name, is_bot: p.is_bot, is_host: p.is_host, avatar: p.avatar || {} }));
+      }
+      unoRenderWaitingSlots();
+    }
+  
+    function unoSubscribeWaitingRoom(room) {
+      if (unoWaitingChannel && window.supabaseClient) window.supabaseClient.removeChannel(unoWaitingChannel);
+      if (!window.supabaseClient) return;
+      unoWaitingChannel = window.supabaseClient
+        .channel(`uno-room-players-${room.id}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${room.id}` },
+          () => unoRefreshWaitingPlayers())
+        .subscribe();
+    }
+  
+    function unoRenderWaitingSlots() {
+      const slots = document.getElementById("uno-waiting-slots");
+      if (!slots || !unoCurrentRoom) return;
+      slots.innerHTML = "";
+      for (let i = 0; i < unoCurrentRoom.max_players; i++) {
+        const p = (unoCurrentRoom.players || [])[i];
+        if (!p) {
+          const empty = document.createElement("div");
+          empty.className = "slot-card empty";
+          empty.textContent = "En attente d'un joueur...";
+          slots.appendChild(empty);
+          continue;
+        }
+        const card = document.createElement("div");
+        card.className = "slot-card";
+        const avatarSvg = window.renderAvatarSVG ? window.renderAvatarSVG(p.is_bot ? {} : (p.avatar || {})) : "";
+        let roleLabel = p.is_bot ? "Bot" : "Joueur";
+        let roleClass = p.is_bot ? "bot" : "";
+        if (p.is_host) { roleLabel = "Hôte"; roleClass = "host"; }
+        card.innerHTML = `
+          <div class="slot-emoji">${p.is_bot ? "🤖" : "🧑"}</div>
+          <div class="slot-buddy">${avatarSvg}</div>
+          <div class="slot-name">${escapeHtml(p.name)}</div>
+          <div class="slot-role ${roleClass}">${roleLabel}</div>
+        `;
+        slots.appendChild(card);
+      }
+    }
+  
+    function unoUpdateWaitingControls() {
+      const btn = document.getElementById("btn-uno-launch-game");
+      const note = document.getElementById("uno-waiting-host-note");
+      if (!btn || !note) return;
+      if (unoIsHost) { btn.classList.remove("hidden"); note.classList.add("hidden"); }
+      else { btn.classList.add("hidden"); note.classList.remove("hidden"); }
+    }
+  
+    window.startUnoMultiGame = async function () {
+      if (!unoCurrentRoom || !window.supabaseClient) return;
+      if (!unoIsHost) { showToast("Seul l'hôte peut lancer !"); return; }
+  
+      const { data: playersData } = await window.supabaseClient
+        .from("room_players").select("*").eq("room_id", unoCurrentRoom.id)
+        .order("created_at", { ascending: true });
+  
+      const playersRaw = (playersData || []).map((p) => ({ name: p.name, is_bot: p.is_bot, is_host: p.is_host }));
+      const initialState = createUnoInitialState(playersRaw, null);
+      unoMyIndex = initialState.players.findIndex((p) => p.name === (window.playerPseudo || ""));
+      if (unoMyIndex === -1) unoMyIndex = 0;
+  
+      const { error } = await window.supabaseClient
+        .from("rooms").update({ uno_state: initialState, status: "playing" }).eq("id", unoCurrentRoom.id);
+      if (error) { showToast("Erreur lancement : " + error.message); return; }
+  
+      // On stocke myIndex côté client uniquement (pas en base)
+      enterUnoGameScreen(initialState);
+    };
+  
+    function enterUnoGameScreen(state) {
+      unoState = state;
+      document.getElementById("uno-waiting-screen").classList.add("hidden");
+      document.getElementById("uno-lobby-screen").classList.add("hidden");
+      document.getElementById("uno-screen").classList.remove("hidden");
+      renderUnoGame();
+      unoSubscribeGameRoom(unoCurrentRoom.id);
+    }
+  
+    function unoSubscribeGameRoom(roomId) {
+      if (unoRoomChannel && window.supabaseClient) {
+        window.supabaseClient.removeChannel(unoRoomChannel);
+        unoRoomChannel = null;
+      }
+      if (!window.supabaseClient || !roomId) return;
+      unoRoomChannel = window.supabaseClient
+        .channel("uno-game-" + roomId)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
+          (payload) => {
+            const row = payload.new;
+            if (row && row.uno_state && row.status === "playing") {
+              const state = structuredClone(row.uno_state);
+              const idx = state.players.findIndex((p) => p.name === (window.playerPseudo || ""));
+              if (idx !== -1) unoMyIndex = idx;
+              const screen = document.getElementById("uno-screen");
+              if (screen.classList.contains("hidden")) {
+                enterUnoGameScreen(state);
+              } else {
+                unoState = state;
+                renderUnoGame();
+              }
+            }
+          })
+        .subscribe();
+    }
+  
+    window.unoWatchRoomForGameStart = function (room) {
+      if (!window.supabaseClient || !room) return;
+      if (unoRoomChannel) window.supabaseClient.removeChannel(unoRoomChannel);
+      unoRoomChannel = window.supabaseClient
+        .channel("uno-game-" + room.id)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${room.id}` },
+          (payload) => {
+            const row = payload.new;
+            if (row && row.uno_state && row.status === "playing") {
+              const state = structuredClone(row.uno_state);
+              const idx = state.players.findIndex((p) => p.name === (window.playerPseudo || ""));
+              if (idx !== -1) unoMyIndex = idx;
+              if (unoCurrentRoom) unoCurrentRoom.id = room.id;
+              enterUnoGameScreen(state);
+            }
+          })
+        .subscribe();
+    };
+  
+    async function unoSyncState() {
+      if (!window.supabaseClient || !unoCurrentRoom || !unoState) return;
+      if (!unoIsHost && unoState.turn !== unoMyIndex) return;
+      unoState.updatedAt = Date.now();
+      const { error } = await window.supabaseClient
+        .from("rooms").update({ uno_state: unoState }).eq("id", unoCurrentRoom.id);
+      if (error) console.error("Erreur sync uno_state:", error);
+    }
+  
+    /* ==========================================
+       POINT D'ENTRÉE TEST (solo vs bot)
     ========================================== */
   
     window.startUnoTest = function () {
@@ -835,6 +1092,7 @@
       ];
       unoState = createUnoInitialState(players);
       unoMyIndex = 0;
+      unoCurrentRoom = null;
       document.getElementById("uno-screen").classList.remove("hidden");
       renderUnoGame();
     };
@@ -847,373 +1105,63 @@
       const btnLeave = document.getElementById("btn-leave-uno");
       if (btnLeave) btnLeave.addEventListener("click", exitUnoToLobby);
   
-      const btnPass = document.getElementById("btn-uno-pass");
-      if (btnPass) btnPass.addEventListener("click", onUnoPassClick);
-      
       const btnRules = document.getElementById("btn-uno-rules");
       const rulesModal = document.getElementById("uno-rules-modal");
       const btnCloseRules = document.getElementById("btn-close-uno-rules");
-      if (btnRules && rulesModal) {
-        btnRules.addEventListener("click", () => rulesModal.classList.remove("hidden"));
-      }
-      if (btnCloseRules && rulesModal) {
-        btnCloseRules.addEventListener("click", () => rulesModal.classList.add("hidden"));
-      }
+      if (btnRules && rulesModal) btnRules.addEventListener("click", () => rulesModal.classList.remove("hidden"));
+      if (btnCloseRules && rulesModal) btnCloseRules.addEventListener("click", () => rulesModal.classList.add("hidden"));
   
       const btnSay = document.getElementById("btn-say-uno");
       if (btnSay) btnSay.addEventListener("click", onSayUnoClick);
+  
+      const btnPass = document.getElementById("btn-uno-pass");
+      if (btnPass) btnPass.addEventListener("click", onUnoPassClick);
+  
+      const btnBack = document.getElementById("btn-back-uno-lobby");
+      if (btnBack) btnBack.addEventListener("click", () => {
+        document.getElementById("uno-lobby-screen").classList.add("hidden");
+        document.getElementById("select-screen").classList.remove("hidden");
+      });
+  
+      const btnLeaveRoom = document.getElementById("btn-leave-uno-room");
+      if (btnLeaveRoom) btnLeaveRoom.addEventListener("click", () => {
+        if (unoWaitingChannel && window.supabaseClient) {
+          window.supabaseClient.removeChannel(unoWaitingChannel);
+          unoWaitingChannel = null;
+        }
+        unoCurrentRoom = null;
+        document.getElementById("uno-waiting-screen").classList.add("hidden");
+        document.getElementById("uno-lobby-screen").classList.remove("hidden");
+        updateUnoLobbyAvatar();
+      });
+  
+      const btnCopy = document.getElementById("btn-uno-copy-code");
+      if (btnCopy) btnCopy.addEventListener("click", async () => {
+        if (!unoCurrentRoom) return;
+        try { await navigator.clipboard.writeText(unoCurrentRoom.code); showToast("Code copié !"); }
+        catch { showToast(`Code : ${unoCurrentRoom.code}`); }
+      });
+  
+      const btnLaunch = document.getElementById("btn-uno-launch-game");
+      if (btnLaunch) btnLaunch.addEventListener("click", () => window.startUnoMultiGame());
+  
+      document.querySelectorAll("[data-uno-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.unoAction;
+          if (action === "create") { if (window.openUnoCreateModal) window.openUnoCreateModal(); }
+          else if (action === "join") { if (window.openUnoJoinModal) window.openUnoJoinModal(); }
+        });
+      });
     });
   
-      /* ==========================================
-     MULTI-JOUEURS (Supabase + Lobby)
-  ========================================== */
-
-  let unoRoomChannel = null;
-  let unoCurrentRoom = null;
-  let unoIsHost = false;
-  let unoWaitingChannel = null;
-
-  function unoGenCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let s = "";
-    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return `UNO-${s}`;
-  }
-
-  // Ouvre le lobby Z-Uno (quand on clique sur la carte Z-Uno du carrousel)
-  window.openUnoLobby = function () {
-    const selectScreen = document.getElementById("select-screen");
-    const lobbyScreen = document.getElementById("uno-lobby-screen");
-    if (selectScreen) selectScreen.classList.add("hidden");
-    if (lobbyScreen) lobbyScreen.classList.remove("hidden");
-    buildUnoLobbyBackground();
-    updateUnoLobbyAvatar();
-  };
-
-  function buildUnoLobbyBackground() {
-    const container = document.getElementById("uno-cards-bg");
-    if (!container) return;
-    container.innerHTML = "";
-    const colors = ["#f56565", "#ecc94b", "#68d391", "#63b3ed"];
-    for (let i = 0; i < 22; i++) {
-      const card = document.createElement("div");
-      card.className = "skyjo-bg-card";
-      card.textContent = "";
-      const color = colors[Math.floor(Math.random() * colors.length)];
-      card.style.background = color;
-      card.dataset.val = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+2", "⊘", "⇄"][Math.floor(Math.random() * 13)];
-      card.style.setProperty("--rot", `${Math.random() * 84 - 42}deg`);
-      card.style.setProperty("--scale", (0.7 + Math.random() * 0.55).toFixed(2));
-      card.style.left = `${Math.random() * 92}%`;
-      card.style.top = `${Math.random() * 90}%`;
-      card.style.animationDuration = `${5.5 + Math.random() * 4.5}s`;
-      card.style.animationDelay = `${Math.random() * 3.5}s`;
-      container.appendChild(card);
-    }
-  }
-
-  function updateUnoLobbyAvatar() {
-    const el = document.getElementById("uno-lobby-avatar");
-    if (el && window.renderAvatarSVG) {
-      el.innerHTML = window.renderAvatarSVG(window.playerAvatar || {});
-    }
-  }
-
-  // Créer une partie (multi)
-  async function unoCreateRoom(visibility, maxPlayers, bots, roomName, type) {
-    if (!window.supabaseClient) { showToast("Supabase non chargé"); return; }
-    const hostName = window.playerPseudo || "Joueur";
-    const code = unoGenCode();
-    const name = roomName || `Salon de ${hostName}`;
-
-    const { data: room, error } = await window.supabaseClient
-      .from("rooms")
-      .insert([{
-        name, code, host: hostName, type,
-        is_private: visibility === "private",
-        max_players: maxPlayers,
-        status: "waiting",
-      }])
-      .select()
-      .single();
-
-    if (error) { console.error(error); showToast("Erreur : " + error.message); return; }
-
-    const playersToInsert = [{
-      room_id: room.id, name: hostName, is_bot: false, is_host: true, avatar: window.playerAvatar || {},
-    }];
-    const shuffled = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < bots; i++) {
-      playersToInsert.push({
-        room_id: room.id, name: shuffled[i % shuffled.length], is_bot: true, is_host: false, avatar: {},
-      });
-    }
-    const { error: pErr } = await window.supabaseClient.from("room_players").insert(playersToInsert);
-    if (pErr) { console.error(pErr); showToast("Erreur joueurs : " + pErr.message); return; }
-
-    unoCurrentRoom = { ...room, game_kind: "uno" };
-    unoIsHost = true;
-    openUnoWaitingRoom(unoCurrentRoom);
-  }
-
-  // Rejoindre une partie (multi)
-  async function unoJoinRoom(room) {
-    if (!window.supabaseClient) { showToast("Supabase non chargé"); return; }
-    const pseudo = window.playerPseudo || "Joueur";
-    const alreadyIn = (room.players || []).some((p) => !p.is_bot && p.name === pseudo);
-    if (!alreadyIn) {
-      const { error } = await window.supabaseClient.from("room_players").insert([{
-        room_id: room.id, name: pseudo, is_bot: false, is_host: false, avatar: window.playerAvatar || {},
-      }]);
-      if (error) { showToast("Erreur : " + error.message); return; }
-    }
-    unoCurrentRoom = { ...room, game_kind: "uno" };
-    unoIsHost = false;
-    openUnoWaitingRoom(unoCurrentRoom);
-  }
-
-  function openUnoWaitingRoom(room) {
-    const screen = document.getElementById("uno-waiting-screen");
-    const lobby = document.getElementById("uno-lobby-screen");
-    document.getElementById("uno-waiting-room-name").textContent = room.name;
-    document.getElementById("uno-waiting-room-type").textContent = room.type;
-    document.getElementById("uno-waiting-room-code").textContent = room.code || "";
-    document.getElementById("uno-waiting-code-row").classList.toggle("hidden", !room.is_private);
-
-    unoRefreshWaitingPlayers();
-    unoUpdateWaitingControls();
-    unoSubscribeWaitingRoom(room);
-
-    if (lobby) lobby.classList.add("hidden");
-    if (screen) screen.classList.remove("hidden");
-
-    // Pour recevoir le lancement de partie
-    unoWatchRoomForGameStart(room);
-  }
-
-  async function unoRefreshWaitingPlayers() {
-    if (!unoCurrentRoom || !window.supabaseClient) return;
-    const { data, error } = await window.supabaseClient
-      .from("room_players")
-      .select("*")
-      .eq("room_id", unoCurrentRoom.id)
-      .order("created_at", { ascending: true });
-
-    if (!error && data) {
-      unoCurrentRoom.players = data.map((p) => ({
-        name: p.name, is_bot: p.is_bot, is_host: p.is_host, avatar: p.avatar || {},
-      }));
-    }
-    unoRenderWaitingSlots();
-  }
-
-  function unoSubscribeWaitingRoom(room) {
-    if (unoWaitingChannel && window.supabaseClient) {
-      window.supabaseClient.removeChannel(unoWaitingChannel);
-    }
-    if (!window.supabaseClient) return;
-    unoWaitingChannel = window.supabaseClient
-      .channel(`uno-room-players-${room.id}`)
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${room.id}` },
-        () => unoRefreshWaitingPlayers())
-      .subscribe();
-  }
-
-  function unoRenderWaitingSlots() {
-    const slots = document.getElementById("uno-waiting-slots");
-    if (!slots || !unoCurrentRoom) return;
-    slots.innerHTML = "";
-    for (let i = 0; i < unoCurrentRoom.max_players; i++) {
-      const p = (unoCurrentRoom.players || [])[i];
-      if (!p) {
-        const empty = document.createElement("div");
-        empty.className = "slot-card empty";
-        empty.textContent = "En attente d'un joueur...";
-        slots.appendChild(empty);
-        continue;
-      }
-      const card = document.createElement("div");
-      card.className = "slot-card";
-      const avatarSvg = window.renderAvatarSVG ? window.renderAvatarSVG(p.is_bot ? {} : (p.avatar || {})) : "";
-      let roleLabel = p.is_bot ? "Bot" : "Joueur";
-      let roleClass = p.is_bot ? "bot" : "";
-      if (p.is_host) { roleLabel = "Hôte"; roleClass = "host"; }
-      card.innerHTML = `
-        <div class="slot-emoji">${p.is_bot ? "🤖" : "🧑"}</div>
-        <div class="slot-buddy">${avatarSvg}</div>
-        <div class="slot-name">${escapeHtml(p.name)}</div>
-        <div class="slot-role ${roleClass}">${roleLabel}</div>
-      `;
-      slots.appendChild(card);
-    }
-  }
-
-  function unoUpdateWaitingControls() {
-    const btn = document.getElementById("btn-uno-launch-game");
-    const note = document.getElementById("uno-waiting-host-note");
-    if (!btn || !note) return;
-    if (unoIsHost) {
-      btn.classList.remove("hidden");
-      note.classList.add("hidden");
-    } else {
-      btn.classList.add("hidden");
-      note.classList.remove("hidden");
-    }
-  }
-
-  // Lancement de partie (côté hôte)
-  window.startUnoMultiGame = async function () {
-    if (!unoCurrentRoom || !window.supabaseClient) return;
-    if (!unoIsHost) { showToast("Seul l'hôte peut lancer !"); return; }
-
-    const { data: playersData } = await window.supabaseClient
-      .from("room_players")
-      .select("*")
-      .eq("room_id", unoCurrentRoom.id)
-      .order("created_at", { ascending: true });
-
-    const playersRaw = (playersData || []).map((p) => ({
-      name: p.name, is_bot: p.is_bot, is_host: p.is_host,
-    }));
-
-    const initialState = createUnoInitialState(playersRaw, null);
-    unoMyIndex = initialState.players[0].name === (window.playerPseudo || "") ? 0 : 1;
-
-    const { error } = await window.supabaseClient
-      .from("rooms")
-      .update({ uno_state: initialState, status: "playing" })
-      .eq("id", unoCurrentRoom.id);
-
-    if (error) { showToast("Erreur lancement : " + error.message); return; }
-    enterUnoGameScreen(initialState);
-  };
-
-  function enterUnoGameScreen(state) {
-    unoState = state;
-    document.getElementById("uno-waiting-screen").classList.add("hidden");
-    document.getElementById("uno-lobby-screen").classList.add("hidden");
-    document.getElementById("uno-screen").classList.remove("hidden");
-    renderUnoGame();
-    unoSubscribeGameRoom(unoCurrentRoom.id);
-  }
-
-  function unoSubscribeGameRoom(roomId) {
-    if (unoRoomChannel && window.supabaseClient) {
-      window.supabaseClient.removeChannel(unoRoomChannel);
-    }
-    if (!window.supabaseClient || !roomId) return;
-
-    unoRoomChannel = window.supabaseClient
-      .channel("uno-game-" + roomId)
-      .on("postgres_changes",
-        { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
-        (payload) => {
-          const row = payload.new;
-          if (row && row.uno_state && row.status === "playing") {
-            const screen = document.getElementById("uno-screen");
-            if (screen.classList.contains("hidden")) {
-              const state = structuredClone(row.uno_state);
-              unoMyIndex = state.players.findIndex((p) => p.name === (window.playerPseudo || ""));
-              if (unoMyIndex === -1) unoMyIndex = 0;
-              enterUnoGameScreen(state);
-            } else {
-              unoState = structuredClone(row.uno_state);
-              renderUnoGame();
-            }
-          }
-        })
-      .subscribe();
-  }
-
-  window.unoWatchRoomForGameStart = function (room) {
-    if (!window.supabaseClient || !room) return;
-    if (unoRoomChannel) window.supabaseClient.removeChannel(unoRoomChannel);
-    unoRoomChannel = window.supabaseClient
-      .channel("uno-game-" + room.id)
-      .on("postgres_changes",
-        { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${room.id}` },
-        (payload) => {
-          const row = payload.new;
-          if (row && row.uno_state && row.status === "playing") {
-            const state = structuredClone(row.uno_state);
-            unoMyIndex = state.players.findIndex((p) => p.name === (window.playerPseudo || ""));
-            if (unoMyIndex === -1) unoMyIndex = 0;
-            if (unoCurrentRoom) unoCurrentRoom.id = room.id;
-            enterUnoGameScreen(state);
-          }
-        })
-      .subscribe();
-  };
-
-  // Push de l'état vers Supabase (à appeler à chaque action)
-  async function unoSyncState() {
-    if (!window.supabaseClient || !unoCurrentRoom || !unoState) return;
-    if (!unoIsHost && unoState.turn !== unoMyIndex) return;
-    unoState.updatedAt = Date.now();
-    const { error } = await window.supabaseClient
-      .from("rooms")
-      .update({ uno_state: unoState })
-      .eq("id", unoCurrentRoom.id);
-    if (error) console.error("Erreur sync uno_state:", error);
-  }
-
-  // ===== Boutons / Events du lobby Z-Uno =====
-  document.addEventListener("DOMContentLoaded", () => {
-    const btnBack = document.getElementById("btn-back-uno-lobby");
-    if (btnBack) btnBack.addEventListener("click", () => {
-      document.getElementById("uno-lobby-screen").classList.add("hidden");
-      document.getElementById("select-screen").classList.remove("hidden");
-    });
-
-    const btnLeaveRoom = document.getElementById("btn-leave-uno-room");
-    if (btnLeaveRoom) btnLeaveRoom.addEventListener("click", () => {
-      if (unoWaitingChannel && window.supabaseClient) {
-        window.supabaseClient.removeChannel(unoWaitingChannel);
-        unoWaitingChannel = null;
-      }
-      unoCurrentRoom = null;
-      document.getElementById("uno-waiting-screen").classList.add("hidden");
-      document.getElementById("uno-lobby-screen").classList.remove("hidden");
-      updateUnoLobbyAvatar();
-    });
-
-    const btnCopy = document.getElementById("btn-uno-copy-code");
-    if (btnCopy) btnCopy.addEventListener("click", async () => {
-      if (!unoCurrentRoom) return;
-      try {
-        await navigator.clipboard.writeText(unoCurrentRoom.code);
-        showToast("Code copié !");
-      } catch { showToast(`Code : ${unoCurrentRoom.code}`); }
-    });
-
-    const btnLaunch = document.getElementById("btn-uno-launch-game");
-    if (btnLaunch) btnLaunch.addEventListener("click", () => window.startUnoMultiGame());
-
-    document.querySelectorAll("[data-uno-action]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const action = btn.dataset.unoAction;
-        if (action === "create") {
-          // Réutilise la modale Skyjo (#modal-create) temporairement
-          if (window.openUnoCreateModal) window.openUnoCreateModal();
-        } else if (action === "join") {
-          if (window.openUnoJoinModal) window.openUnoJoinModal();
-        }
-      });
-    });
-  });
-
-  /* ==========================================
-     EXPOSITION POUR script.js (modales partagées)
-  ========================================== */
-  window.UnoLobby = {
-    createRoom: unoCreateRoom,
-    joinRoom: unoJoinRoom,
-  };
-
     /* ==========================================
        EXPOSITION GLOBALE
     ========================================== */
+  
+    window.UnoLobby = {
+      createRoom: unoCreateRoom,
+      joinRoom: unoJoinRoom,
+    };
   
     window.ZUno = {
       UNO_COLORS,
