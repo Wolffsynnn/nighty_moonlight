@@ -2050,3 +2050,25 @@
     height: 100%;
     max-width: 140px;
   }
+
+  /* Grille personnages (2 colonnes, plus large) */
+.char-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  
+  .char-card {
+    padding: 10px 8px;
+  }
+  
+  .char-preview {
+    width: 90px;
+    height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .char-preview svg {
+    width: 100%;
+    height: 100%;
+  }

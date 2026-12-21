@@ -53,7 +53,7 @@ function translateAuthError(message) {
 }
 
 /* ==========================================
-   1. CARTES SKYJO
+   1. CARTES SKYJO (FOND)
 ========================================== */
 const SKYJO_CARDS = [
   { val: "-2", color: "#9f7aea" },
@@ -451,8 +451,10 @@ function initApp() {
   function getOwnedIds() {
     if (!Array.isArray(window.playerOwnedItems)) window.playerOwnedItems = [];
     const itemsList = window.AVATAR_ITEMS || [];
-    const defaults = itemsList.filter((i) => i.defaultOwned).map((i) => i.id);
-    const merged = new Set([...defaults, ...window.playerOwnedItems]);
+    const charsList = window.AVATAR_CHARACTERS || [];
+    const defaultsItems = itemsList.filter((i) => i.defaultOwned).map((i) => i.id);
+    const defaultsChars = charsList.filter((c) => c.defaultOwned).map((c) => c.id);
+    const merged = new Set([...defaultsItems, ...defaultsChars, ...window.playerOwnedItems]);
     return Array.from(merged);
   }
   function isOwned(itemId) { return getOwnedIds().includes(itemId); }
@@ -514,6 +516,69 @@ function initApp() {
 
   function renderDrawerCategoryItems(categoryKey) {
     if (!drawerContent) return;
+
+    /* ========== BRANCHE PERSONNAGES ========== */
+    if (categoryKey === "character") {
+      const chars = window.AVATAR_CHARACTERS || [];
+      drawerContent.innerHTML = `
+        <div class="drawer-header">
+          <div class="drawer-title">Personnages</div>
+          <button id="btn-drawer-back" class="drawer-back-btn" type="button">← Catégories</button>
+        </div>
+        <button id="btn-char-custom" class="btn-secondary" type="button" style="margin-bottom:10px;">↩ Utiliser mon avatar custom</button>
+        <div class="items-grid char-grid">
+          ${chars.map((ch) => {
+            const owned = isOwned(ch.id);
+            const equipped = window.playerAvatar?.character === ch.id;
+            let btnClass = "owned"; let btnLabel = "Possédé";
+            if (equipped) { btnClass = "equipped"; btnLabel = "Équipé"; }
+            else if (!owned) { btnClass = "buy"; btnLabel = `Acheter 🪙 ${ch.price}`; }
+            return `
+              <div class="item-card char-card" data-char-id="${ch.id}">
+                <div class="char-preview">${window.renderCharacterPreview ? window.renderCharacterPreview(ch) : ""}</div>
+                <div class="item-name">${escapeHtml(ch.name)}</div>
+                <button class="item-action-btn ${btnClass}" type="button">${btnLabel}</button>
+              </div>`;
+          }).join("")}
+        </div>
+      `;
+      const btnBack = document.getElementById("btn-drawer-back");
+      if (btnBack) btnBack.addEventListener("click", renderDrawerCategories);
+
+      const btnCustom = document.getElementById("btn-char-custom");
+      if (btnCustom) btnCustom.addEventListener("click", async () => {
+        window.playerAvatar = window.playerAvatar || {};
+        window.playerAvatar.character = null;
+        refreshProfileUI();
+        updateLobbyAvatar();
+        await saveProfileToSupabase();
+        renderDrawerCategoryItems("character");
+      });
+
+      drawerContent.querySelectorAll(".char-card").forEach((card) => {
+        const charId = card.dataset.charId;
+        const ch = (window.AVATAR_CHARACTERS || []).find((c) => c.id === charId);
+        if (!ch) return;
+        card.querySelector(".item-action-btn").addEventListener("click", async () => {
+          const owned = isOwned(ch.id);
+          if (!owned) {
+            if ((window.playerCoins ?? 50) < ch.price) { showToast("Pas assez de pièces ! 🪙"); return; }
+            window.playerCoins -= ch.price;
+            window.playerOwnedItems = getOwnedIds();
+            window.playerOwnedItems.push(ch.id);
+          }
+          window.playerAvatar = window.playerAvatar || {};
+          window.playerAvatar.character = ch.id;
+          refreshProfileUI();
+          updateLobbyAvatar();
+          await saveProfileToSupabase();
+          renderDrawerCategoryItems("character");
+        });
+      });
+      return;
+    }
+
+    /* ========== RESTE (objets classiques) ========== */
     const categories = window.AVATAR_CATEGORIES || [];
     const allItems = window.AVATAR_ITEMS || [];
     const cat = categories.find((c) => c.key === categoryKey);
@@ -555,6 +620,8 @@ function initApp() {
           window.playerOwnedItems.push(item.id);
         }
         window.playerAvatar = window.playerAvatar || {};
+        // Si on équipe un objet alors qu'un personnage complet est actif, on désactive le personnage
+        if (window.playerAvatar.character) window.playerAvatar.character = null;
         window.playerAvatar[item.category] = item.value;
         refreshProfileUI();
         updateLobbyAvatar();
@@ -692,20 +759,17 @@ function initApp() {
     });
   });
 
-  // Le bouton "Créer la partie" passe à la modale de règles si contexte Uno
   const btnConfirmCreate = document.getElementById("btn-confirm-create");
   if (btnConfirmCreate) {
     btnConfirmCreate.addEventListener("click", async () => {
       if (!supabaseClient) { showToast("Supabase non chargé"); return; }
 
-      // Contexte Uno → ouvrir la modale de règles d'abord
       if (window.unoModalContext === "uno") {
         closeModal(modalCreate);
         openModal(modalUnoRules);
         return;
       }
 
-      // Contexte Skyjo (code existant)
       const roomNameInput = document.getElementById("create-room-name");
       const hostName = window.playerPseudo || "Joueur";
       const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${hostName}`;
@@ -734,7 +798,6 @@ function initApp() {
     });
   }
 
-  // Validation des règles Uno → crée le salon Uno
   const btnConfirmUnoRules = document.getElementById("btn-confirm-uno-rules");
   if (btnConfirmUnoRules) {
     btnConfirmUnoRules.addEventListener("click", async () => {
@@ -936,23 +999,18 @@ function initApp() {
       }
       const card = document.createElement("div");
       card.className = "slot-card";
-      const emoji = player.is_bot ? "🤖" : "🧑";
+      const avatarSvg = window.renderAvatarSVG ? window.renderAvatarSVG(player.is_bot ? {} : (player.avatar || {})) : "";
       let roleLabel = player.is_bot ? "Bot" : "Joueur";
       let roleClass = player.is_bot ? "bot" : "";
       if (player.is_host) { roleLabel = "Hôte"; roleClass = "host"; }
       card.innerHTML = `
-        <div class="slot-emoji">${emoji}</div>
-        <div class="slot-buddy">${buildBlackBuddySvg()}</div>
+        <div class="slot-emoji">${player.is_bot ? "🤖" : "🧑"}</div>
+        <div class="slot-buddy">${avatarSvg}</div>
         <div class="slot-name">${escapeHtml(player.name)}</div>
         <div class="slot-role ${roleClass}">${roleLabel}</div>
       `;
       waitingSlots.appendChild(card);
     }
-  }
-
-  function buildBlackBuddySvg() {
-    if (window.renderAvatarSVG) return window.renderAvatarSVG(window.playerAvatar || {});
-    return "";
   }
 
   function updateWaitingControls() {
@@ -991,7 +1049,7 @@ function initApp() {
 
   window.addEventListener("resize", updateAdaptiveSubtitle);
 
-  /* EXPOSITION MODALES UNO */
+  /* MODALES UNO */
   window.openUnoCreateModal = () => {
     window.unoModalContext = "uno";
     if (createUnoModeGroup) createUnoModeGroup.style.display = "block";
