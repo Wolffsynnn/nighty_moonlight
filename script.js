@@ -7,8 +7,6 @@ const SUPABASE_KEY = "sb_publishable_ER_CHWZDopFOema7WbMr-w_2j0cLrrp";
 const supabaseClient = (window.supabase && window.supabase.createClient)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
-
-// Exposition globale pour avatar.js / game.js
 window.supabaseClient = supabaseClient;
 
 const rand = (min, max) => Math.random() * (max - min) + min;
@@ -41,10 +39,7 @@ function genCode() {
 }
 
 function pseudoToEmail(pseudo) {
-  const clean = String(pseudo)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, "");
+  const clean = String(pseudo).trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
   return `${clean}@zera.local`;
 }
 
@@ -58,7 +53,7 @@ function translateAuthError(message) {
 }
 
 /* ==========================================
-   1. CARTES SKYJO (COULEURS OFFICIELLES)
+   1. CARTES SKYJO
 ========================================== */
 const SKYJO_CARDS = [
   { val: "-2", color: "#9f7aea" },
@@ -103,7 +98,6 @@ const CARD_CONFIG = {
 function createBgCard(type) {
   const card = document.createElement("div");
   card.className = `bg-card card-${type}`;
-
   card.style.left = `${rand(0, 90)}%`;
   card.style.top = `${rand(0, 86)}%`;
   card.style.setProperty("--rot", `${rand(-35, 35)}deg`);
@@ -153,7 +147,6 @@ function buildSkyjoBackground() {
   const container = document.getElementById("skyjo-cards-bg");
   if (!container) return;
   container.innerHTML = "";
-
   for (let i = 0; i < 22; i++) {
     const data = pick(SKYJO_CARDS);
     const card = document.createElement("div");
@@ -176,10 +169,7 @@ function buildSkyjoBackground() {
 ========================================== */
 function initApp() {
   const btnJoin = document.getElementById("btn-join");
-  if (!btnJoin) {
-    console.warn("index.html ZERA non détecté (bouton #btn-join absent).");
-    return;
-  }
+  if (!btnJoin) { console.warn("index.html ZERA non détecté."); return; }
 
   window.playerAvatar = window.playerAvatar || {};
   buildCardsBackground();
@@ -215,7 +205,6 @@ function initApp() {
         btnPlay.textContent = "Se connecter";
         passwordInput.setAttribute("autocomplete", "current-password");
       }
-
       pseudoError.classList.remove("visible");
     });
   });
@@ -236,27 +225,20 @@ function initApp() {
 
   async function loadProfileAndEnter(user) {
     if (!supabaseClient) return;
-
     let { data: profile, error } = await supabaseClient
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
+      .from("profiles").select("*").eq("id", user.id).single();
 
     if (error && error.code === "PGRST116") {
-      // Profil manquant : on le crée
       const pseudoMeta = user.user_metadata?.pseudo || pseudoInput.value.trim() || "Joueur";
       const insertRes = await supabaseClient
         .from("profiles")
         .insert([{ id: user.id, pseudo: pseudoMeta, coins: 50, avatar: {}, owned_items: [] }])
-        .select()
-        .single();
+        .select().single();
       profile = insertRes.data;
       error = insertRes.error;
     }
 
     if (error || !profile) {
-      console.error("Erreur chargement profil:", error);
       showToast("Erreur chargement profil : " + (error?.message || "inconnue"));
       return;
     }
@@ -270,7 +252,6 @@ function initApp() {
     window.playerQuests = profile.quests || {};
 
     pseudoScreen.classList.add("zoom-out");
-
     setTimeout(() => {
       pseudoScreen.classList.add("hidden");
       pseudoScreen.classList.remove("zoom-out");
@@ -281,11 +262,7 @@ function initApp() {
 
   if (btnPlay) {
     btnPlay.addEventListener("click", async () => {
-      if (!supabaseClient) {
-        showToast("Supabase non chargé");
-        return;
-      }
-
+      if (!supabaseClient) { showToast("Supabase non chargé"); return; }
       const pseudo = pseudoInput.value.trim();
       const password = passwordInput.value;
       const confirm = passwordConfirmInput.value;
@@ -296,14 +273,12 @@ function initApp() {
         pseudoError.classList.add("visible");
         return;
       }
-
       if (password.length < 4) {
         passwordInput.classList.add("shake");
         pseudoError.textContent = "Le mot de passe doit faire au moins 4 caractères.";
         pseudoError.classList.add("visible");
         return;
       }
-
       if (authTab === "signup" && password !== confirm) {
         passwordConfirmInput.classList.add("shake");
         pseudoError.textContent = "Les mots de passe ne correspondent pas.";
@@ -319,19 +294,14 @@ function initApp() {
       try {
         if (authTab === "signup") {
           const { data, error } = await supabaseClient.auth.signUp({
-            email,
-            password,
-            options: { data: { pseudo } },
+            email, password, options: { data: { pseudo } },
           });
-
           if (error) throw error;
-
           if (!data.user) {
             pseudoError.textContent = "Impossible de créer le compte.";
             pseudoError.classList.add("visible");
             return;
           }
-
           if (!data.session) {
             const loginRes = await supabaseClient.auth.signInWithPassword({ email, password });
             if (loginRes.error) throw loginRes.error;
@@ -340,16 +310,11 @@ function initApp() {
             await loadProfileAndEnter(data.user);
           }
         } else {
-          const { data, error } = await supabaseClient.auth.signInWithPassword({
-            email,
-            password,
-          });
-
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) throw error;
           await loadProfileAndEnter(data.user);
         }
       } catch (err) {
-        console.error("Erreur auth:", err);
         pseudoError.textContent = translateAuthError(err.message);
         pseudoError.classList.add("visible");
       } finally {
@@ -357,17 +322,6 @@ function initApp() {
         btnPlay.textContent = oldLabel;
       }
     });
-      // ===== Exposer les modales pour Z-Uno =====
-      window.openUnoCreateModal = () => {
-        window.unoModalContext = "uno";
-        openModal(modalCreate);
-      };
-      window.openUnoJoinModal = () => {
-        window.unoModalContext = "uno";
-        renderJoinList("public");
-        openModal(modalJoin);
-      };
-  window.unoModalContext = "skyjo"; // sera mis à "uno" quand on ouvre depuis Z-Uno
   }
 
   /* CARROUSEL */
@@ -384,9 +338,7 @@ function initApp() {
   function updateAdaptiveSubtitle() {
     if (!selectSubtitle) return;
     const isTouchOrSmall = window.matchMedia("(max-width: 600px)").matches;
-    selectSubtitle.textContent = isTouchOrSmall
-      ? "Glisse avec le doigt"
-      : "Utilise les flèches ou la barre";
+    selectSubtitle.textContent = isTouchOrSmall ? "Glisse avec le doigt" : "Utilise les flèches ou la barre";
   }
 
   function buildNavDots() {
@@ -444,16 +396,11 @@ function initApp() {
 
   cards.forEach((card, idx) => {
     card.addEventListener("click", () => {
-      if (idx !== currentIndex) {
-        goToCard(idx);
-        return;
-      }
+      if (idx !== currentIndex) { goToCard(idx); return; }
       const game = card.dataset.game;
-      if (game === "soon") {
-        showToast("~ De nouveaux jeux arrivent très bientôt ! ✨");
-    } else if (game === "uno") {
-        if (window.openUnoLobby) window.openUnoLobby();
-      } else if (game === "skyjo") {
+      if (game === "soon") showToast("~ De nouveaux jeux arrivent très bientôt ! ✨");
+      else if (game === "uno") { if (window.openUnoLobby) window.openUnoLobby(); }
+      else if (game === "skyjo") {
         selectScreen.classList.add("hidden");
         lobbyScreen.classList.remove("hidden");
         buildSkyjoBackground();
@@ -462,8 +409,7 @@ function initApp() {
     });
   });
 
-  let touchStartX = 0;
-  let touchStartY = 0;
+  let touchStartX = 0, touchStartY = 0;
   if (carouselStage) {
     carouselStage.addEventListener("touchstart", (e) => {
       touchStartX = e.touches[0].clientX;
@@ -479,7 +425,6 @@ function initApp() {
     }, { passive: true });
   }
 
-  /* LOBBY -> MODALES */
   const btnBackSelect = document.getElementById("btn-back-select");
   if (btnBackSelect) {
     btnBackSelect.addEventListener("click", () => {
@@ -491,13 +436,12 @@ function initApp() {
   const modalCreate = document.getElementById("modal-create");
   const modalJoin = document.getElementById("modal-join");
   const modalPrivateCode = document.getElementById("modal-private-code");
+  const modalUnoRules = document.getElementById("modal-uno-rules");
 
   function openModal(el) { el && el.classList.remove("hidden"); }
   function closeModal(el) { el && el.classList.add("hidden"); }
 
-  /* ==========================================
-     PROFIL & PERSONNALISATION
-  ========================================== */
+  /* PROFIL */
   const profilePseudo = document.getElementById("profile-pseudo");
   const profileCoinsVal = document.getElementById("profile-coins-val");
   const profileAvatarPreview = document.getElementById("profile-avatar-preview");
@@ -511,11 +455,7 @@ function initApp() {
     const merged = new Set([...defaults, ...window.playerOwnedItems]);
     return Array.from(merged);
   }
-
-  function isOwned(itemId) {
-    return getOwnedIds().includes(itemId);
-  }
-
+  function isOwned(itemId) { return getOwnedIds().includes(itemId); }
   function isEquipped(categoryKey, itemValue) {
     const current = window.playerAvatar?.[categoryKey];
     if (!itemValue) return !current;
@@ -527,17 +467,9 @@ function initApp() {
     if (!supabaseClient || !window.currentUser) return;
     const { error } = await supabaseClient
       .from("profiles")
-      .update({
-        coins: window.playerCoins ?? 50,
-        avatar: window.playerAvatar || {},
-        owned_items: getOwnedIds(),
-      })
+      .update({ coins: window.playerCoins ?? 50, avatar: window.playerAvatar || {}, owned_items: getOwnedIds() })
       .eq("id", window.currentUser.id);
-
-    if (error) {
-      console.error("Erreur sauvegarde profil:", error);
-      showToast("Erreur sauvegarde : " + error.message);
-    }
+    if (error) { console.error("Erreur sauvegarde profil:", error); showToast("Erreur sauvegarde : " + error.message); }
   }
 
   function refreshProfileUI() {
@@ -551,29 +483,22 @@ function initApp() {
   function renderDrawerCategories() {
     if (!drawerContent) return;
     const categories = window.AVATAR_CATEGORIES || [];
-
     drawerContent.innerHTML = `
-      <div class="drawer-header">
-        <div class="drawer-title">Personnalisation</div>
-      </div>
+      <div class="drawer-header"><div class="drawer-title">Personnalisation</div></div>
       <div class="category-grid">
-        ${categories.map(
-          (cat) => `
+        ${categories.map((cat) => `
           <button class="category-btn" data-cat="${cat.key}" type="button">
             <span class="category-icon">${cat.icon}</span>
             <span>${cat.label}</span>
-          </button>`
-        ).join("")}
+          </button>`).join("")}
       </div>
       <div class="account-actions">
         <button id="btn-logout" class="btn-secondary" type="button">Se déconnecter</button>
       </div>
     `;
-
     drawerContent.querySelectorAll(".category-btn").forEach((btn) => {
       btn.addEventListener("click", () => renderDrawerCategoryItems(btn.dataset.cat));
     });
-
     const btnLogout = document.getElementById("btn-logout");
     if (btnLogout) {
       btnLogout.addEventListener("click", async () => {
@@ -603,52 +528,34 @@ function initApp() {
         ${items.map((item) => {
           const owned = isOwned(item.id);
           const equipped = isEquipped(item.category, item.value);
-          let btnClass = "owned";
-          let btnLabel = "Possédé";
-
-          if (equipped) {
-            btnClass = "equipped";
-            btnLabel = "Équipé";
-          } else if (!owned) {
-            btnClass = "buy";
-            btnLabel = `Acheter 🪙 ${item.price}`;
-          }
-
+          let btnClass = "owned"; let btnLabel = "Possédé";
+          if (equipped) { btnClass = "equipped"; btnLabel = "Équipé"; }
+          else if (!owned) { btnClass = "buy"; btnLabel = `Acheter 🪙 ${item.price}`; }
           return `
             <div class="item-card" data-item-id="${item.id}">
               <div class="item-preview">${window.renderItemPreview ? window.renderItemPreview(item) : ""}</div>
               <div class="item-name">${escapeHtml(item.name)}</div>
               <button class="item-action-btn ${btnClass}" type="button">${btnLabel}</button>
-            </div>
-          `;
+            </div>`;
         }).join("")}
       </div>
     `;
-
     const btnBack = document.getElementById("btn-drawer-back");
     if (btnBack) btnBack.addEventListener("click", renderDrawerCategories);
-
     drawerContent.querySelectorAll(".item-card").forEach((card) => {
       const itemId = card.dataset.itemId;
       const item = window.getItemById ? window.getItemById(itemId) : allItems.find((i) => i.id === itemId);
       if (!item) return;
-
       card.querySelector(".item-action-btn").addEventListener("click", async () => {
         const owned = isOwned(item.id);
-
         if (!owned) {
-          if ((window.playerCoins ?? 50) < item.price) {
-            showToast("Pas assez de pièces ! 🪙");
-            return;
-          }
+          if ((window.playerCoins ?? 50) < item.price) { showToast("Pas assez de pièces ! 🪙"); return; }
           window.playerCoins -= item.price;
           window.playerOwnedItems = getOwnedIds();
           window.playerOwnedItems.push(item.id);
         }
-
         window.playerAvatar = window.playerAvatar || {};
         window.playerAvatar[item.category] = item.value;
-
         refreshProfileUI();
         updateLobbyAvatar();
         await saveProfileToSupabase();
@@ -675,79 +582,52 @@ function initApp() {
   document.querySelectorAll(".dock-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const action = btn.dataset.action;
-      if (action === "create") {
-        openModal(modalCreate);
-      } else if (action === "join") {
-        renderJoinList(currentJoinTab);
-        openModal(modalJoin);
-      } else if (action === "profile") {
-        openProfileScreen();
-      } else if (action === "help") {
-        showToast("Aide Z-Skyjo (à venir)");
-      }
+      if (action === "create") openModal(modalCreate);
+      else if (action === "join") { renderJoinList(currentJoinTab); openModal(modalJoin); }
+      else if (action === "profile") openProfileScreen();
+      else if (action === "help") showToast("Aide Z-Skyjo (à venir)");
     });
   });
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      closeModal(document.getElementById(btn.dataset.closeModal));
-    });
+    btn.addEventListener("click", () => closeModal(document.getElementById(btn.dataset.closeModal)));
   });
 
-  /* SALONS SUPABASE */
   async function fetchRooms(isPrivate) {
-    if (!supabaseClient) {
-      showToast("Supabase non chargé");
-      return [];
-    }
-
+    if (!supabaseClient) { showToast("Supabase non chargé"); return []; }
     const { data, error } = await supabaseClient
-      .from("rooms")
-      .select("*, room_players(*)")
-      .eq("is_private", isPrivate)
+      .from("rooms").select("*, room_players(*)").eq("is_private", isPrivate)
       .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Erreur Supabase fetchRooms:", error);
-      showToast("Erreur Supabase : " + error.message);
-      return [];
-    }
-
+    if (error) { showToast("Erreur Supabase : " + error.message); return []; }
     return (data || []).map((r) => ({
       ...r,
-      players: (r.room_players || []).map((p) => ({
-        name: p.name,
-        is_bot: p.is_bot,
-        is_host: p.is_host,
-      })),
+      players: (r.room_players || []).map((p) => ({ name: p.name, is_bot: p.is_bot, is_host: p.is_host, avatar: p.avatar || {} })),
     }));
   }
 
-  /* MODALE CREER */
+  /* CRÉATION */
   let createVisibility = "public";
   let createHumans = 2;
   let createBots = 0;
   let createType = "Fun";
+  let createUnoMode = "solo";
 
   const valMaxPlayers = document.getElementById("val-max-players");
   const valBots = document.getElementById("val-bots");
   const createPlayersHint = document.getElementById("create-players-hint");
+  const createUnoModeGroup = document.getElementById("create-uno-mode-group");
 
   function updateCreateHint() {
     if (createHumans < 1) createHumans = 1;
     if (createHumans > 4) createHumans = 4;
-
     const maxBots = 4 - createHumans;
     if (createBots > maxBots) createBots = maxBots;
     if (createBots < 0) createBots = 0;
-
     if (valMaxPlayers) valMaxPlayers.textContent = createHumans;
     if (valBots) valBots.textContent = createBots;
-
     const total = createHumans + createBots;
     if (createPlayersHint) {
-      createPlayersHint.textContent =
-        `${createHumans} joueur${createHumans > 1 ? "s" : ""} + ${createBots} bot${createBots > 1 ? "s" : ""} · ${total}/4 places`;
+      createPlayersHint.textContent = `${createHumans} joueur${createHumans > 1 ? "s" : ""} + ${createBots} bot${createBots > 1 ? "s" : ""} · ${total}/4 places`;
     }
   }
 
@@ -764,6 +644,14 @@ function initApp() {
       document.querySelectorAll("#create-type .seg-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       createType = btn.dataset.value;
+    });
+  });
+
+  document.querySelectorAll("#create-uno-mode .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#create-uno-mode .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      createUnoMode = btn.dataset.value;
     });
   });
 
@@ -785,110 +673,95 @@ function initApp() {
 
   updateCreateHint();
 
+  /* Règles Z-Uno personnalisées */
+  const unoRules = {
+    cumul: false,
+    drawUntilPlayable: false,
+    cumulMix: false,
+    noSpecialFinish: false,
+    sevenZero: false,
+    doubleDraw: false,
+    score: 500,
+  };
+
+  document.querySelectorAll("#rule-score .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#rule-score .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      unoRules.score = parseInt(btn.dataset.value, 10);
+    });
+  });
+
+  // Le bouton "Créer la partie" passe à la modale de règles si contexte Uno
   const btnConfirmCreate = document.getElementById("btn-confirm-create");
   if (btnConfirmCreate) {
     btnConfirmCreate.addEventListener("click", async () => {
-      if (!supabaseClient) {
-        showToast("Supabase non chargé");
-        return;
-      }
-      // Si on vient du lobby Z-Uno, on crée une partie Uno
-      if (window.unoModalContext === "uno" && window.UnoLobby) {
-        const roomNameInput = document.getElementById("create-room-name");
-        const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${window.playerPseudo || "Joueur"}`;
+      if (!supabaseClient) { showToast("Supabase non chargé"); return; }
+
+      // Contexte Uno → ouvrir la modale de règles d'abord
+      if (window.unoModalContext === "uno") {
         closeModal(modalCreate);
-        if (roomNameInput) roomNameInput.value = "";
-        await window.UnoLobby.createRoom(createVisibility, createHumans + createBots, createBots, name, createType);
+        openModal(modalUnoRules);
         return;
       }
+
+      // Contexte Skyjo (code existant)
       const roomNameInput = document.getElementById("create-room-name");
       const hostName = window.playerPseudo || "Joueur";
       const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${hostName}`;
-
       const totalPlaces = createHumans + createBots;
       const code = genCode();
 
       const { data: insertedRoom, error } = await supabaseClient
         .from("rooms")
-        .insert([{
-          name,
-          code,
-          host: hostName,
-          type: createType,
-          is_private: createVisibility === "private",
-          max_players: totalPlaces,
-          status: "waiting",
-        }])
-        .select()
-        .single();
+        .insert([{ name, code, host: hostName, type: createType, is_private: createVisibility === "private", max_players: totalPlaces, status: "waiting" }])
+        .select().single();
+      if (error) { showToast("Erreur Supabase : " + error.message); return; }
 
-      if (error) {
-        console.error("Erreur création salon:", error);
-        showToast("Erreur Supabase : " + error.message);
-        return;
-      }
-
-      const playersToInsert = [{
-        room_id: insertedRoom.id,
-        name: hostName,
-        is_bot: false,
-        is_host: true,
-        avatar: window.playerAvatar || {},
-      }];
-
+      const playersToInsert = [{ room_id: insertedRoom.id, name: hostName, is_bot: false, is_host: true, avatar: window.playerAvatar || {} }];
       const BOT_POOL = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
       const shuffledBots = [...BOT_POOL].sort(() => Math.random() - 0.5);
-      const botNames = shuffledBots;
       for (let i = 0; i < createBots; i++) {
-        playersToInsert.push({
-          room_id: insertedRoom.id,
-          name: botNames[i % botNames.length],
-          is_bot: true,
-          is_host: false,
-        });
+        playersToInsert.push({ room_id: insertedRoom.id, name: shuffledBots[i % shuffledBots.length], is_bot: true, is_host: false, avatar: {} });
       }
+      const { error: playersError } = await supabaseClient.from("room_players").insert(playersToInsert);
+      if (playersError) { showToast("Erreur Supabase joueurs : " + playersError.message); return; }
 
-      for (let i = 0; i < createBots; i++) {
-        playersToInsert.push({
-          room_id: insertedRoom.id,
-          name: botNames[i % botNames.length],
-          is_bot: true,
-          is_host: false,
-          avatar: {}, // les bots n'ont pas d'avatar custom → défaut
-        });
-      }
-
-      const { error: playersError } = await supabaseClient
-        .from("room_players")
-        .insert(playersToInsert);
-
-      if (playersError) {
-        console.error("Erreur ajout joueurs:", playersError);
-        showToast("Erreur Supabase joueurs : " + playersError.message);
-        return;
-      }
-
-      const newRoom = {
-        ...insertedRoom,
-        players: playersToInsert.map((p) => ({
-          name: p.name,
-          is_bot: p.is_bot,
-          is_host: p.is_host,
-        })),
-      };
-
+      const newRoom = { ...insertedRoom, players: playersToInsert.map((p) => ({ name: p.name, is_bot: p.is_bot, is_host: p.is_host })) };
       closeModal(modalCreate);
       if (roomNameInput) roomNameInput.value = "";
-
       openWaitingRoom(newRoom, true);
-      window.unoModalContext = "skyjo";
     });
   }
 
-  /* MODALE REJOINDRE */
+  // Validation des règles Uno → crée le salon Uno
+  const btnConfirmUnoRules = document.getElementById("btn-confirm-uno-rules");
+  if (btnConfirmUnoRules) {
+    btnConfirmUnoRules.addEventListener("click", async () => {
+      unoRules.cumul = document.getElementById("rule-cumul").checked;
+      unoRules.drawUntilPlayable = document.getElementById("rule-drawUntilPlayable").checked;
+      unoRules.cumulMix = document.getElementById("rule-cumulMix").checked;
+      unoRules.noSpecialFinish = document.getElementById("rule-noSpecialFinish").checked;
+      unoRules.sevenZero = document.getElementById("rule-sevenZero").checked;
+      unoRules.doubleDraw = document.getElementById("rule-doubleDraw").checked;
+
+      const roomNameInput = document.getElementById("create-room-name");
+      const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${window.playerPseudo || "Joueur"}`;
+      closeModal(modalUnoRules);
+      if (roomNameInput) roomNameInput.value = "";
+
+      const totalPlaces = createUnoMode === "team" ? 4 : (createHumans + createBots);
+      const bots = createUnoMode === "team" ? Math.max(0, 4 - createHumans) : createBots;
+
+      if (window.UnoLobby && window.UnoLobby.createRoom) {
+        await window.UnoLobby.createRoom(createVisibility, totalPlaces, bots, name, createType, createUnoMode, unoRules);
+      }
+    });
+  }
+
+  /* REJOINDRE */
   let currentJoinTab = "public";
   let pendingPrivateRoom = null;
-
   const joinRoomList = document.getElementById("join-room-list");
 
   document.querySelectorAll("#join-tabs .join-tab").forEach((tab) => {
@@ -905,56 +778,38 @@ function initApp() {
     joinRoomList.innerHTML = `<div class="empty-list-note">Chargement des salons...</div>`;
     const isPrivateTab = tab === "private";
     const rooms = await fetchRooms(isPrivateTab);
-
     joinRoomList.innerHTML = "";
-
     if (rooms.length === 0) {
       const note = document.createElement("div");
       note.className = "empty-list-note";
-      note.textContent = isPrivateTab
-        ? "Aucune partie privée pour le moment."
-        : "Aucune partie publique ouverte pour le moment.";
+      note.textContent = isPrivateTab ? "Aucune partie privée pour le moment." : "Aucune partie publique ouverte pour le moment.";
       joinRoomList.appendChild(note);
       return;
     }
-
     rooms.forEach((room) => {
       const item = document.createElement("div");
       item.className = "room-item";
-
       const botCount = room.players.filter((p) => p.is_bot).length;
       const countLabel = `${room.players.length}/${room.max_players} joueurs` + (botCount > 0 ? ` · ${botCount} bot${botCount > 1 ? "s" : ""}` : "");
-
       item.innerHTML = `
         <div class="room-item-info">
           <div class="room-item-name">${escapeHtml(room.name)}</div>
           <div class="room-item-meta">
             <span>Hôte : ${escapeHtml(room.host)}</span>
-            <span>·</span>
-            <span>${escapeHtml(room.type)}</span>
-            <span>·</span>
-            <span>${countLabel}</span>
+            <span>·</span><span>${escapeHtml(room.type)}</span>
+            <span>·</span><span>${countLabel}</span>
           </div>
         </div>
         <button class="room-join-btn" type="button">Rejoindre</button>
       `;
-
       item.querySelector(".room-join-btn").addEventListener("click", async () => {
         if (window.unoModalContext === "uno" && window.UnoLobby) {
-          if (room.players.length >= room.max_players) {
-            showToast("Ce salon est complet !");
-            return;
-          }
+          if (room.players.length >= room.max_players) { showToast("Ce salon est complet !"); return; }
           closeModal(modalJoin);
           await window.UnoLobby.joinRoom(room);
           return;
         }
-
-        if (room.players.length >= room.max_players) {
-          showToast("Ce salon est complet !");
-          return;
-        }
-
+        if (room.players.length >= room.max_players) { showToast("Ce salon est complet !"); return; }
         if (room.is_private) {
           pendingPrivateRoom = room;
           document.getElementById("private-code-room-name").textContent = `Salon : ${room.name}`;
@@ -968,43 +823,33 @@ function initApp() {
           joinRoom(room);
         }
       });
-    }
-    )
+      joinRoomList.appendChild(item);
+    });
   }
 
-  /* CODE PRIVE */
   const privateCodeInput = document.getElementById("private-code-input");
   const privateCodeError = document.getElementById("private-code-error");
-
   if (privateCodeInput) {
     privateCodeInput.addEventListener("input", () => {
       privateCodeInput.classList.remove("shake");
       privateCodeError.classList.remove("visible");
     });
   }
-
   const btnCancelPrivate = document.getElementById("btn-cancel-private-code");
   if (btnCancelPrivate) {
-    btnCancelPrivate.addEventListener("click", () => {
-      pendingPrivateRoom = null;
-      closeModal(modalPrivateCode);
-    });
+    btnCancelPrivate.addEventListener("click", () => { pendingPrivateRoom = null; closeModal(modalPrivateCode); });
   }
-
   const btnValidatePrivate = document.getElementById("btn-validate-private-code");
   if (btnValidatePrivate) {
     btnValidatePrivate.addEventListener("click", async () => {
       if (!pendingPrivateRoom) return;
-
       const entered = privateCodeInput.value.trim().toUpperCase();
       const expected = pendingPrivateRoom.code.toUpperCase();
-
       if (entered !== expected) {
         privateCodeInput.classList.add("shake");
         privateCodeError.classList.add("visible");
         return;
       }
-
       const room = pendingPrivateRoom;
       pendingPrivateRoom = null;
       closeModal(modalPrivateCode);
@@ -1013,37 +858,21 @@ function initApp() {
   }
 
   async function joinRoom(room) {
-    if (!supabaseClient) {
-      showToast("Supabase non chargé");
-      return;
-    }
-
+    if (!supabaseClient) { showToast("Supabase non chargé"); return; }
     const pseudo = window.playerPseudo || "Joueur";
     const alreadyIn = room.players.some((p) => !p.is_bot && p.name === pseudo);
-
     if (!alreadyIn) {
-        const { error } = await supabaseClient.from("room_players").insert([{
-            room_id: room.id,
-            name: pseudo,
-            is_bot: false,
-            is_host: false,
-            avatar: window.playerAvatar || {},
-          }]);
-
-      if (error) {
-        console.error("Erreur joinRoom:", error);
-        showToast("Erreur Supabase : " + error.message);
-        return;
-      }
-
+      const { error } = await supabaseClient.from("room_players").insert([{
+        room_id: room.id, name: pseudo, is_bot: false, is_host: false, avatar: window.playerAvatar || {},
+      }]);
+      if (error) { showToast("Erreur Supabase : " + error.message); return; }
       room.players.push({ name: pseudo, is_bot: false, is_host: false });
     }
-
     closeModal(modalJoin);
     openWaitingRoom(room, false);
   }
 
-  /* SALLE D'ATTENTE */
+  /* SALLE D'ATTENTE SKYJO */
   let activeRoom = null;
   let isHostInActiveRoom = false;
   let activeChannel = null;
@@ -1056,85 +885,48 @@ function initApp() {
   const btnLaunchGame = document.getElementById("btn-launch-game");
   const waitingHostNote = document.getElementById("waiting-host-note");
 
-  function buildBlackBuddySvg() {
-    if (window.renderAvatarSVG) {
-      return window.renderAvatarSVG(window.playerAvatar || {});
-    }
-    return "";
-  }
-
   function openWaitingRoom(room, asHost) {
     activeRoom = room;
     window.currentRoom = room;
-    refreshWaitingPlayers();
-
     const pseudo = window.playerPseudo || "Joueur";
     isHostInActiveRoom = (room.host === pseudo);
-
     if (waitingRoomName) waitingRoomName.textContent = room.name;
     if (waitingRoomType) waitingRoomType.textContent = room.type;
     if (waitingRoomCode) waitingRoomCode.textContent = room.code || "";
-
-    if (waitingCodeRow) {
-      waitingCodeRow.classList.toggle("hidden", !room.is_private);
-    }
-
+    if (waitingCodeRow) waitingCodeRow.classList.toggle("hidden", !room.is_private);
     renderWaitingSlots();
     updateWaitingControls();
     subscribeToRoom(room);
-
     lobbyScreen.classList.add("hidden");
     waitingScreen.classList.remove("hidden");
-
-    // Prévenir game.js d'écouter le lancement de partie
-    if (window.watchRoomForGameStart) {
-      window.watchRoomForGameStart(room);
-    }
+    if (window.watchRoomForGameStart) window.watchRoomForGameStart(room);
   }
 
   async function refreshWaitingPlayers() {
     if (!activeRoom || !supabaseClient) return;
     const { data, error } = await supabaseClient
-      .from("room_players")
-      .select("*")
-      .eq("room_id", activeRoom.id)
-      .order("created_at", { ascending: true });
-
-      if (!error && data) {
-        activeRoom.players = data.map((p) => ({
-          name: p.name,
-          is_bot: p.is_bot,
-          is_host: p.is_host,
-          avatar: p.avatar || {},
-        }));
-      }
+      .from("room_players").select("*").eq("room_id", activeRoom.id).order("created_at", { ascending: true });
+    if (!error && data) {
+      activeRoom.players = data.map((p) => ({ name: p.name, is_bot: p.is_bot, is_host: p.is_host, avatar: p.avatar || {} }));
+    }
     renderWaitingSlots();
   }
 
   function subscribeToRoom(room) {
-    if (activeChannel && supabaseClient) {
-      supabaseClient.removeChannel(activeChannel);
-      activeChannel = null;
-    }
+    if (activeChannel && supabaseClient) { supabaseClient.removeChannel(activeChannel); activeChannel = null; }
     if (!supabaseClient) return;
-
     activeChannel = supabaseClient
       .channel(`room-players-${room.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${room.id}` },
-        () => refreshWaitingPlayers()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${room.id}` },
+        () => refreshWaitingPlayers())
       .subscribe();
   }
 
   function renderWaitingSlots() {
     if (!activeRoom || !waitingSlots) return;
     waitingSlots.innerHTML = "";
-
     for (let i = 0; i < activeRoom.max_players; i++) {
       const player = activeRoom.players[i];
-
       if (!player) {
         const empty = document.createElement("div");
         empty.className = "slot-card empty";
@@ -1142,66 +934,46 @@ function initApp() {
         waitingSlots.appendChild(empty);
         continue;
       }
-
       const card = document.createElement("div");
       card.className = "slot-card";
-
       const emoji = player.is_bot ? "🤖" : "🧑";
       let roleLabel = player.is_bot ? "Bot" : "Joueur";
       let roleClass = player.is_bot ? "bot" : "";
-      if (player.is_host) {
-        roleLabel = "Hôte";
-        roleClass = "host";
-      }
-
+      if (player.is_host) { roleLabel = "Hôte"; roleClass = "host"; }
       card.innerHTML = `
         <div class="slot-emoji">${emoji}</div>
-        <div class="slot-buddy">${renderSlotAvatar(player)}</div>
+        <div class="slot-buddy">${buildBlackBuddySvg()}</div>
         <div class="slot-name">${escapeHtml(player.name)}</div>
         <div class="slot-role ${roleClass}">${roleLabel}</div>
       `;
-
       waitingSlots.appendChild(card);
     }
   }
 
-  function renderSlotAvatar(player) {
-    if (!window.renderAvatarSVG) return "";
-    if (player.is_bot) return window.renderAvatarSVG({});
-    return window.renderAvatarSVG(player.avatar || {});
+  function buildBlackBuddySvg() {
+    if (window.renderAvatarSVG) return window.renderAvatarSVG(window.playerAvatar || {});
+    return "";
   }
 
   function updateWaitingControls() {
     if (!btnLaunchGame || !waitingHostNote) return;
-    if (isHostInActiveRoom) {
-      btnLaunchGame.classList.remove("hidden");
-      waitingHostNote.classList.add("hidden");
-    } else {
-      btnLaunchGame.classList.add("hidden");
-      waitingHostNote.classList.remove("hidden");
-    }
+    if (isHostInActiveRoom) { btnLaunchGame.classList.remove("hidden"); waitingHostNote.classList.add("hidden"); }
+    else { btnLaunchGame.classList.add("hidden"); waitingHostNote.classList.remove("hidden"); }
   }
 
   const btnCopyCode = document.getElementById("btn-copy-code");
   if (btnCopyCode) {
     btnCopyCode.addEventListener("click", async () => {
       if (!activeRoom) return;
-      try {
-        await navigator.clipboard.writeText(activeRoom.code);
-        showToast("Code copié !");
-      } catch {
-        showToast(`Code : ${activeRoom.code}`);
-      }
+      try { await navigator.clipboard.writeText(activeRoom.code); showToast("Code copié !"); }
+      catch { showToast(`Code : ${activeRoom.code}`); }
     });
   }
 
   const btnLeaveRoom = document.getElementById("btn-leave-room");
   if (btnLeaveRoom) {
     btnLeaveRoom.addEventListener("click", () => {
-      if (activeChannel && supabaseClient) {
-        supabaseClient.removeChannel(activeChannel);
-        activeChannel = null;
-      }
+      if (activeChannel && supabaseClient) { supabaseClient.removeChannel(activeChannel); activeChannel = null; }
       activeRoom = null;
       waitingScreen.classList.add("hidden");
       lobbyScreen.classList.remove("hidden");
@@ -1211,24 +983,30 @@ function initApp() {
 
   if (btnLaunchGame) {
     btnLaunchGame.addEventListener("click", () => {
-      if (!activeRoom || !isHostInActiveRoom) {
-        showToast("Seul l'hôte peut lancer la partie !");
-        return;
-      }
-      if (window.startSkyjoGame) {
-        window.startSkyjoGame(activeRoom);
-      } else {
-        showToast("Module de jeu non chargé");
-      }
+      if (!activeRoom || !isHostInActiveRoom) { showToast("Seul l'hôte peut lancer la partie !"); return; }
+      if (window.startSkyjoGame) window.startSkyjoGame(activeRoom);
+      else showToast("Module de jeu non chargé");
     });
   }
 
   window.addEventListener("resize", updateAdaptiveSubtitle);
+
+  /* EXPOSITION MODALES UNO */
+  window.openUnoCreateModal = () => {
+    window.unoModalContext = "uno";
+    if (createUnoModeGroup) createUnoModeGroup.style.display = "block";
+    openModal(modalCreate);
+  };
+  window.openUnoJoinModal = () => {
+    window.unoModalContext = "uno";
+    renderJoinList("public");
+    openModal(modalJoin);
+  };
+  window.closeUnoCreateModalCleanup = () => {
+    window.unoModalContext = "skyjo";
+    if (createUnoModeGroup) createUnoModeGroup.style.display = "none";
+  };
 }
 
-/* LANCEMENT ROBUSTE */
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initApp);
-} else {
-  initApp();
-}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initApp);
+else initApp();
