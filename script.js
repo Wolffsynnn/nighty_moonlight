@@ -406,6 +406,9 @@ function initApp() {
         updateLobbyAvatar();
       }
       else if (game === "menteur") { if (window.openMenteurLobby) window.openMenteurLobby(); }
+else if (game === "menteur_soon") {
+  showToast("~ La Soirée des Menteurs arrive bientôt ! 🔒");
+}
     });
   });
 
