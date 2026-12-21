@@ -400,3 +400,52 @@
   .uno-center-zone #btn-uno-pass.hidden {
     display: none !important;
   }
+
+  /* ==========================================
+   FIX AFFICHAGE PLATEAU Z-UNO (main visible)
+========================================== */
+.uno-screen {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100vh;
+    height: 100dvh;
+  }
+  
+  .uno-screen.hidden {
+    display: none !important;
+  }
+  
+  .uno-table {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+    width: 100%;
+  }
+  
+  .uno-player-zone {
+    margin-top: auto;
+    min-height: 130px; /* force la place pour voir les cartes */
+    padding-bottom: 12px;
+    background: rgba(255, 255, 255, 0.7);
+  }
+  
+  .uno-my-hand {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    min-height: 95px;
+    width: 100%;
+    padding: 8px 4px;
+  }
+  
+  .uno-hand-card {
+    flex-shrink: 0;
+    width: 54px !important;
+    height: 80px !important;
+  }

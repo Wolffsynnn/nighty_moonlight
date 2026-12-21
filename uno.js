@@ -198,28 +198,28 @@
     }
   
     function renderUnoHand() {
-      const handEl = document.getElementById("uno-my-hand");
-      if (!handEl || !unoState) return;
-      handEl.innerHTML = "";
-      const me = unoState.players[unoMyIndex];
-      const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
-  
-      me.hand.forEach((card, cardIdx) => {
-        const canPlay = myTurn &&
-          isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
-        const isJustDrawn = unoState.pendingDrawn === cardIdx;
-        const el = buildUnoCardEl(card, {
-          extraClasses: [
-            "uno-hand-card",
-            canPlay ? "playable" : "disabled",
-            isJustDrawn ? "just-drawn" : "",
-          ],
-          clickable: canPlay,
-          onClick: () => onUnoPlayCard(cardIdx),
+        const handEl = document.getElementById("uno-my-hand");
+        if (!handEl || !unoState) return;
+        handEl.innerHTML = "";
+        const me = unoState.players[unoMyIndex];
+        const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
+    
+        me.hand.forEach((card, cardIdx) => {
+          const canPlay = myTurn &&
+            isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
+          const isJustDrawn = unoState.pendingDrawn === cardIdx;
+          const el = buildUnoCardEl(card, {
+            extraClasses: [
+              "uno-hand-card",
+              canPlay ? "playable" : "disabled",
+              isJustDrawn ? "just-drawn" : "",
+            ],
+            clickable: canPlay,
+            onClick: () => onUnoPlayCard(cardIdx),
+          });
+          handEl.appendChild(el);
         });
-        handEl.appendChild(el);
-      });
-    }
+      }
   
     function renderUnoCenter() {
       const deckEl = document.getElementById("uno-deck");
@@ -289,17 +289,25 @@
     }
   
     function renderUnoGame() {
-      if (!unoState) return;
-      document.getElementById("uno-my-name").textContent = unoState.players[unoMyIndex].name + " (Toi)";
-      document.getElementById("uno-my-score").textContent = `${unoState.players[unoMyIndex].score} pts`;
-      renderUnoOpponents();
-      renderUnoHand();
-      renderUnoCenter();
-      renderUnoStatus();
-      renderUnoRoundOverlay();
-      maybeShowSayUnoButton();
-      scheduleUnoBotIfNeeded();
-    }
+        if (!unoState) return;
+        const myNameEl = document.getElementById("uno-my-name");
+        const myScoreEl = document.getElementById("uno-my-score");
+        const msgEl = document.getElementById("uno-message");
+        const instrEl = document.getElementById("uno-instructions");
+    
+        if (myNameEl) myNameEl.textContent = unoState.players[unoMyIndex].name + " (Toi)";
+        if (myScoreEl) myScoreEl.textContent = `${unoState.players[unoMyIndex].score} pts`;
+        if (msgEl) msgEl.textContent = unoState.message || "À toi de jouer !";
+        if (instrEl) instrEl.textContent = unoState.message || "Choisis une carte ou pioche.";
+    
+        renderUnoOpponents();
+        renderUnoHand();
+        renderUnoCenter();
+        renderUnoStatus();
+        renderUnoRoundOverlay();
+        maybeShowSayUnoButton();
+        scheduleUnoBotIfNeeded();
+      }
   
     /* ==========================================
        LOGIQUE DE JEU
