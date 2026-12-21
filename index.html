@@ -11,6 +11,7 @@
 
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="uno.css" />
+  <link rel="stylesheet" href="menteur.css" />
 </head>
 <body>
 
@@ -68,15 +69,14 @@
         <div class="card-game-name">Z-Skyjo</div>
         <div class="card-game-desc">Défausse tes cartes, fais les plus bas scores</div>
       </div>
-      <div class="carousel-card" data-index="2" data-game="soon">
-        <div class="preview-area preview-soon">
-          <div class="locked-card l1"></div>
-          <div class="locked-card l2"></div>
-          <div class="locked-card l3"></div>
-          <div class="soon-badge">Bientôt 🔒</div>
+      <div class="carousel-card" data-index="2" data-game="menteur">
+        <div class="preview-area preview-menteur">
+          <div class="mini-ment-card m1">🌙</div>
+          <div class="mini-ment-card m2">☀️</div>
+          <div class="mini-ment-card m3">🌑</div>
         </div>
-        <div class="card-game-name">Coming Soon</div>
-        <div class="card-game-desc">~ de nouveaux jeux arrivent très bientôt !</div>
+        <div class="card-game-name">La Soirée des Menteurs</div>
+        <div class="card-game-desc">Bluffe, accuse, vide ta main — ZERA Edition</div>
       </div>
     </div>
     <div class="carousel-controls">
@@ -160,6 +160,38 @@
     </nav>
   </section>
 
+  <!-- 4c. LOBBY MENTEUR -->
+  <section id="menteur-lobby-screen" class="screen lobby-screen hidden">
+    <div id="menteur-cards-bg" class="skyjo-cards-bg" aria-hidden="true"></div>
+    <button id="btn-back-menteur-lobby" class="back-btn" type="button" aria-label="Retour">
+      <svg viewBox="0 0 40 40" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+        <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+      </svg>
+    </button>
+    <header class="lobby-header">
+      <div class="lobby-brand">ZERA</div>
+      <h2 class="lobby-game-title">La Soirée des Menteurs</h2>
+      <p class="lobby-game-desc">Bluffe, accuse, vide ta main. ZERA Edition.</p>
+    </header>
+    <main class="lobby-center">
+      <div class="buddy-wrapper">
+        <div class="buddy-sway"><div id="menteur-lobby-avatar" class="buddy-svg"></div></div>
+        <div class="buddy-shadow"></div>
+      </div>
+    </main>
+    <nav class="lobby-dock" aria-label="Actions Menteur">
+      <button class="dock-btn" type="button" data-menteur-action="create">
+        <span class="dock-icon"><svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="19" height="25" rx="4" transform="rotate(-4 17 17)"/><path d="M17.5 12 C17.2 15, 17.8 18, 17.2 22"/><path d="M13.8 17.2 C17 17, 20 17.3, 22 16.9"/></svg></span>
+        <span class="dock-label">Créer une partie</span>
+      </button>
+      <button class="dock-btn" type="button" data-menteur-action="join">
+        <span class="dock-icon"><svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8 C11 14, 11 22, 13 28"/><path d="M14 18 C19 17.5, 24 18.3, 28 17.8"/><path d="M23 13 C25 15, 27 17, 29 18 C27 19.3, 25 21, 23 23"/></svg></span>
+        <span class="dock-label">Rejoindre une partie</span>
+      </button>
+    </nav>
+  </section>
+
   <!-- 5a. SALLE D'ATTENTE SKYJO -->
   <section id="waiting-room-screen" class="screen waiting-screen hidden">
     <div class="waiting-top">
@@ -207,6 +239,31 @@
     <div class="waiting-bottom">
       <button id="btn-uno-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
       <div id="uno-waiting-host-note" class="waiting-host-note hidden">En attente du lancement par l'hôte...</div>
+    </div>
+  </section>
+
+  <!-- 5c. SALLE D'ATTENTE MENTEUR -->
+  <section id="menteur-waiting-screen" class="screen waiting-screen hidden">
+    <div class="waiting-top">
+      <button id="btn-leave-menteur-room" class="back-btn" type="button" aria-label="Quitter la salle">
+        <svg viewBox="0 0 40 40" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" /><path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" /></svg>
+      </button>
+      <div class="waiting-room-info">
+        <div class="waiting-room-title-row">
+          <h2 id="menteur-waiting-room-name" class="waiting-room-name">Salon</h2>
+          <span id="menteur-waiting-room-type" class="type-badge">Fun</span>
+        </div>
+        <div id="menteur-waiting-code-row" class="waiting-code-row">
+          <span class="waiting-code-label">Code :</span>
+          <span id="menteur-waiting-room-code" class="waiting-code">MEN-0000</span>
+          <button id="btn-menteur-copy-code" class="copy-btn" type="button">Copier</button>
+        </div>
+      </div>
+    </div>
+    <div id="menteur-waiting-slots" class="waiting-slots"></div>
+    <div class="waiting-bottom">
+      <button id="btn-menteur-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
+      <div id="menteur-waiting-host-note" class="waiting-host-note hidden">En attente du lancement par l'hôte...</div>
     </div>
   </section>
 
@@ -263,11 +320,11 @@
     </div>
   </div>
 
-  <!-- MODALE RÈGLES Z-UNO -->
+  <!-- MODALE RÈGLES UNO -->
   <div id="modal-uno-rules" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close" data-close-modal="modal-uno-rules" type="button" aria-label="Fermer">✕</button>
-      <h3 class="modal-title">Règles personnalisées</h3>
+      <h3 class="modal-title">Règles personnalisées (Z-Uno)</h3>
       <div class="uno-rules-list">
         <label class="uno-rule-toggle"><input type="checkbox" id="rule-cumul" /><span class="uno-rule-label">Cumul des +2 / +4 / +5</span></label>
         <label class="uno-rule-toggle"><input type="checkbox" id="rule-drawUntilPlayable" /><span class="uno-rule-label">Piocher jusqu'à pouvoir jouer</span></label>
@@ -316,7 +373,7 @@
     </div>
   </div>
 
-  <!-- MODALE CHOIX CIBLE 7 -->
+  <!-- MODALE CHOIX CIBLE 7 (Z-Uno) -->
   <div id="modal-seven-target" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-small">
       <h3 class="modal-title">Tu as joué un 7 !</h3>
@@ -430,12 +487,8 @@
       </div>
       <button id="btn-uno-rules" class="rules-btn" type="button">📖 Règles</button>
     </div>
-
     <div class="uno-table" id="uno-table">
-      <!-- Mode Solo : adversaires en haut -->
       <div id="uno-opponents-zone" class="uno-opponents-zone"></div>
-
-      <!-- Mode Équipe : carré autour du plateau -->
       <div id="uno-team-top" class="uno-team-top hidden"></div>
       <div class="uno-mid-row">
         <div id="uno-team-left" class="uno-team-side hidden"></div>
@@ -455,9 +508,7 @@
         </div>
         <div id="uno-team-right" class="uno-team-side hidden"></div>
       </div>
-
       <div id="uno-instructions" class="uno-instructions">Prépare-toi...</div>
-
       <div id="uno-player-zone" class="uno-player-zone">
         <div class="zone-header">
           <span id="uno-my-name" class="zone-name">Toi</span>
@@ -467,9 +518,7 @@
         <div id="uno-my-hand" class="uno-my-hand"></div>
       </div>
     </div>
-
     <button id="btn-say-uno" class="uno-say-btn hidden" type="button">Z-Uno !</button>
-
     <div id="uno-color-overlay" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
       <div class="modal-card modal-card-small">
         <h3 class="modal-title">Choisis une couleur</h3>
@@ -481,7 +530,6 @@
         </div>
       </div>
     </div>
-
     <div id="uno-round-overlay" class="modal-overlay hidden">
       <div class="modal-card modal-card-small">
         <h3 id="uno-overlay-title" class="modal-title">Fin de la manche</h3>
@@ -489,7 +537,6 @@
         <button id="btn-uno-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
       </div>
     </div>
-
     <div id="uno-rules-modal" class="modal-overlay modal-overlay-top hidden">
       <div class="modal-card">
         <button class="modal-close" id="btn-close-uno-rules" type="button">✕</button>
@@ -509,6 +556,91 @@
     </div>
   </section>
 
+  <!-- 9. PLATEAU MENTEUR -->
+  <section id="menteur-screen" class="screen menteur-screen hidden">
+    <div class="menteur-topbar">
+      <button id="btn-leave-menteur" class="back-btn" type="button" aria-label="Quitter la partie">
+        <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" /><path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" /></svg>
+      </button>
+      <div id="menteur-status-bar" class="menteur-status-bar">
+        <span id="menteur-message" class="menteur-message">Chargement...</span>
+      </div>
+      <button id="btn-menteur-rules" class="rules-btn" type="button">📖 Règles</button>
+    </div>
+
+    <div class="menteur-table">
+      <div id="menteur-opponents-zone" class="menteur-opponents-zone"></div>
+
+      <div class="menteur-center-zone">
+        <div class="menteur-pile-zone">
+          <div class="pile-label">Pioche</div>
+          <div id="menteur-deck" class="menteur-card ment-card-back"><span>Z</span></div>
+        </div>
+
+        <div class="menteur-tas-zone">
+          <div class="pile-label">Tas</div>
+          <div id="menteur-tas" class="menteur-tas-empty"></div>
+          <div id="menteur-annonce" class="menteur-annonce"></div>
+        </div>
+
+        <div class="menteur-actions-zone">
+          <button id="btn-menteur-accuse" class="menteur-accuse-btn hidden" type="button">MENTEUR !</button>
+          <button id="btn-menteur-pass" class="menteur-pass-btn hidden" type="button">Passer</button>
+        </div>
+      </div>
+
+      <div id="menteur-instructions" class="menteur-instructions">Prépare-toi...</div>
+
+      <div id="menteur-player-zone" class="menteur-player-zone">
+        <div class="zone-header">
+          <span id="menteur-my-name" class="zone-name">Toi</span>
+          <span id="menteur-my-turn-pill" class="turn-pill my-pill hidden">▶ À toi de jouer !</span>
+          <span id="menteur-my-score" class="zone-score">0 pts</span>
+        </div>
+        <div id="menteur-my-hand" class="menteur-my-hand"></div>
+        <div id="menteur-annonce-controls" class="menteur-annonce-controls hidden">
+          <div class="menteur-symbol-picker" id="menteur-symbol-picker">
+            <button type="button" class="ment-symbol-btn" data-symbol="lune">🌙 Lune</button>
+            <button type="button" class="ment-symbol-btn" data-symbol="soleil">☀️ Soleil</button>
+            <button type="button" class="ment-symbol-btn" data-symbol="eclipse">🌑 Éclipse</button>
+            <button type="button" class="ment-symbol-btn" data-symbol="lune_rouge">🔴 Lune rouge</button>
+            <button type="button" class="ment-symbol-btn" data-symbol="joker">🃏 Joker</button>
+          </div>
+          <div class="menteur-annonce-actions">
+            <button id="btn-menteur-cancel-annonce" class="btn-secondary" type="button">Annuler</button>
+            <button id="btn-menteur-validate-annonce" class="btn-pill btn-small" type="button">Annoncer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="menteur-round-overlay" class="modal-overlay hidden">
+      <div class="modal-card modal-card-small">
+        <h3 id="menteur-overlay-title" class="modal-title">Fin de la manche</h3>
+        <div id="menteur-overlay-content" class="round-overlay-content"></div>
+        <button id="btn-menteur-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
+      </div>
+    </div>
+
+    <div id="menteur-rules-modal" class="modal-overlay modal-overlay-top hidden">
+      <div class="modal-card">
+        <button class="modal-close" id="btn-close-menteur-rules" type="button">✕</button>
+        <h3 class="modal-title">Règles — La Soirée des Menteurs</h3>
+        <div class="rules-text">
+          <p><b>But :</b> être le premier à vider sa main. Score final : 500 pts.</p>
+          <p><b>1.</b> 5 symboles : 🌙 Lune, ☀️ Soleil, 🌑 Éclipse, 🔴 Lune rouge, 🃏 Joker.</p>
+          <p><b>2.</b> Deck de 30 cartes (6 par symbole). Chaque joueur commence avec 5 cartes.</p>
+          <p><b>3.</b> À ton tour, pose <b>1 à 3 cartes face cachée</b> et annonce un symbole.</p>
+          <p><b>4.</b> Les autres peuvent crier <b>MENTEUR !</b> après la pose.</p>
+          <p><b>5.</b> On retourne les cartes : si mensonge → le poseur ramasse tout le tas. Si l'accusateur s'est trompé → l'accusateur ramasse tout.</p>
+          <p><b>6.</b> Tu peux passer ton tour (tu ne poses rien).</p>
+          <p><b>7.</b> Cartes restantes en fin de manche : 1 pt par carte, 3 pts par Joker.</p>
+          <p><b>8.</b> Premier à 500 pts gagne la partie.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -516,5 +648,6 @@
   <script src="script.js"></script>
   <script src="game.js"></script>
   <script src="uno.js"></script>
+  <script src="menteur.js"></script>
 </body>
 </html>

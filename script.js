@@ -398,14 +398,14 @@ function initApp() {
     card.addEventListener("click", () => {
       if (idx !== currentIndex) { goToCard(idx); return; }
       const game = card.dataset.game;
-      if (game === "soon") showToast("~ De nouveaux jeux arrivent très bientôt ! ✨");
-      else if (game === "uno") { if (window.openUnoLobby) window.openUnoLobby(); }
+      if (game === "uno") { if (window.openUnoLobby) window.openUnoLobby(); }
       else if (game === "skyjo") {
         selectScreen.classList.add("hidden");
         lobbyScreen.classList.remove("hidden");
         buildSkyjoBackground();
         updateLobbyAvatar();
       }
+      else if (game === "menteur") { if (window.openMenteurLobby) window.openMenteurLobby(); }
     });
   });
 
@@ -517,7 +517,6 @@ function initApp() {
   function renderDrawerCategoryItems(categoryKey) {
     if (!drawerContent) return;
 
-    /* ========== BRANCHE PERSONNAGES ========== */
     if (categoryKey === "character") {
       const chars = window.AVATAR_CHARACTERS || [];
       drawerContent.innerHTML = `
@@ -578,7 +577,6 @@ function initApp() {
       return;
     }
 
-    /* ========== RESTE (objets classiques) ========== */
     const categories = window.AVATAR_CATEGORIES || [];
     const allItems = window.AVATAR_ITEMS || [];
     const cat = categories.find((c) => c.key === categoryKey);
@@ -620,7 +618,6 @@ function initApp() {
           window.playerOwnedItems.push(item.id);
         }
         window.playerAvatar = window.playerAvatar || {};
-        // Si on équipe un objet alors qu'un personnage complet est actif, on désactive le personnage
         if (window.playerAvatar.character) window.playerAvatar.character = null;
         window.playerAvatar[item.category] = item.value;
         refreshProfileUI();
@@ -742,13 +739,8 @@ function initApp() {
 
   /* Règles Z-Uno personnalisées */
   const unoRules = {
-    cumul: false,
-    drawUntilPlayable: false,
-    cumulMix: false,
-    noSpecialFinish: false,
-    sevenZero: false,
-    doubleDraw: false,
-    score: 500,
+    cumul: false, drawUntilPlayable: false, cumulMix: false,
+    noSpecialFinish: false, sevenZero: false, doubleDraw: false, score: 500,
   };
 
   document.querySelectorAll("#rule-score .seg-btn").forEach((btn) => {
@@ -774,8 +766,15 @@ function initApp() {
       const hostName = window.playerPseudo || "Joueur";
       const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${hostName}`;
       const totalPlaces = createHumans + createBots;
-      const code = genCode();
 
+      if (window.unoModalContext === "menteur" && window.MenteurLobby) {
+        closeModal(modalCreate);
+        if (roomNameInput) roomNameInput.value = "";
+        await window.MenteurLobby.createRoom(createVisibility, totalPlaces, createBots, name, createType);
+        return;
+      }
+
+      const code = genCode();
       const { data: insertedRoom, error } = await supabaseClient
         .from("rooms")
         .insert([{ name, code, host: hostName, type: createType, is_private: createVisibility === "private", max_players: totalPlaces, status: "waiting" }])
@@ -870,6 +869,12 @@ function initApp() {
           if (room.players.length >= room.max_players) { showToast("Ce salon est complet !"); return; }
           closeModal(modalJoin);
           await window.UnoLobby.joinRoom(room);
+          return;
+        }
+        if (window.unoModalContext === "menteur" && window.MenteurLobby) {
+          if (room.players.length >= room.max_players) { showToast("Ce salon est complet !"); return; }
+          closeModal(modalJoin);
+          await window.MenteurLobby.joinRoom(room);
           return;
         }
         if (room.players.length >= room.max_players) { showToast("Ce salon est complet !"); return; }
@@ -1049,7 +1054,7 @@ function initApp() {
 
   window.addEventListener("resize", updateAdaptiveSubtitle);
 
-  /* MODALES UNO */
+  /* MODALES UNO + MENTEUR */
   window.openUnoCreateModal = () => {
     window.unoModalContext = "uno";
     if (createUnoModeGroup) createUnoModeGroup.style.display = "block";
@@ -1057,6 +1062,16 @@ function initApp() {
   };
   window.openUnoJoinModal = () => {
     window.unoModalContext = "uno";
+    renderJoinList("public");
+    openModal(modalJoin);
+  };
+  window.openMenteurCreateModal = () => {
+    window.unoModalContext = "menteur";
+    if (createUnoModeGroup) createUnoModeGroup.style.display = "none";
+    openModal(modalCreate);
+  };
+  window.openMenteurJoinModal = () => {
+    window.unoModalContext = "menteur";
     renderJoinList("public");
     openModal(modalJoin);
   };
