@@ -125,9 +125,10 @@
     let botTimer = null;
     let coinsAwardedKey = null;
     let bannerTimer = null;
+    let revealEndTimer = null;
   
     function isMyTurn() {
-      return gameState && gameState.phase !== "finished" && gameState.turn === myIndex;
+      return gameState && gameState.phase !== "finished" && gameState.phase !== "reveal_end" && gameState.turn === myIndex;
     }
   
     function showActionBanner(text) {
@@ -169,6 +170,9 @@
         return `Les 2 cartes sont retournées — c'est parti !`;
       }
   
+      if (next.phase === "reveal_end" && prev.phase !== "reveal_end") {
+        return `👀 Toutes les cartes sont révélées !`;
+      }
       if (next.phase === "finished" && prev.phase !== "finished") {
         return `🏁 Manche terminée !`;
       }
@@ -186,12 +190,8 @@
             break;
           }
         }
-        if (valueChanged) {
-          return `${prefix} ${nOpp.name} a remplacé une carte`;
-        }
-        if (prevRev < nextRev) {
-          return `${prefix} ${nOpp.name} a jeté puis retourné une carte`;
-        }
+        if (valueChanged) return `${prefix} ${nOpp.name} a remplacé une carte`;
+        if (prevRev < nextRev) return `${prefix} ${nOpp.name} a jeté puis retourné une carte`;
         return `${prefix} ${nOpp.name} a joué`;
       }
   
@@ -227,9 +227,7 @@
         el.textContent = card.val;
       }
   
-      if (options.extraClasses) {
-        options.extraClasses.forEach((c) => el.classList.add(c));
-      }
+      if (options.extraClasses) options.extraClasses.forEach((c) => el.classList.add(c));
   
       if (options.clickable) {
         el.classList.add("clickable");
@@ -241,12 +239,13 @@
     function renderGrid(container, player, isMyGrid, prevPlayer) {
       container.innerHTML = "";
       const revCount = countRevealed(player);
+      const lockedPhase = gameState.phase === "reveal_end" || gameState.phase === "finished";
   
       player.cards.forEach((card, idx) => {
         let clickable = false;
         let glow = false;
   
-        if (isMyGrid && !card.removed) {
+        if (isMyGrid && !card.removed && !lockedPhase) {
           if (gameState.phase === "reveal") {
             clickable = !card.revealed && revCount < 2;
             glow = clickable;
@@ -266,13 +265,9 @@
   
         const prevCard = prevPlayer && prevPlayer.cards ? prevPlayer.cards[idx] : null;
         if (prevCard) {
-          if (!prevCard.removed && card.removed) {
-            extraClasses.push("anim-remove");
-          } else if (!prevCard.revealed && card.revealed) {
-            extraClasses.push("anim-reveal");
-          } else if (prevCard.revealed && card.revealed && prevCard.val !== card.val) {
-            extraClasses.push("anim-replace");
-          }
+          if (!prevCard.removed && card.removed) extraClasses.push("anim-remove");
+          else if (!prevCard.revealed && card.revealed) extraClasses.push("anim-reveal");
+          else if (prevCard.revealed && card.revealed && prevCard.val !== card.val) extraClasses.push("anim-replace");
         }
   
         const el = cardEl(card, {
@@ -286,6 +281,11 @@
   
     function getWrittenInstruction() {
       if (!gameState) return "Chargement de la partie...";
+  
+      if (gameState.phase === "reveal_end") {
+        const remaining = Math.max(0, Math.ceil(((gameState.revealEndAt || 0) - Date.now()) / 1000));
+        return `👀 Toutes les cartes sont révélées ! Décompte dans ${remaining}s...`;
+      }
       if (gameState.phase === "finished") {
         return "Manche terminée ! Regarde les scores et clique sur « Manche suivante ».";
       }
@@ -296,18 +296,12 @@
   
       if (gameState.phase === "reveal") {
         const myRev = countRevealed(me);
-        if (myRev < 2) {
-          return `👉 Clique sur ${2 - myRev} de tes cartes cachées pour les retourner.`;
-        }
-        if (countRevealed(opp) < 2) {
-          return `⏳ En attente que ${opp.name} retourne ses 2 cartes...`;
-        }
+        if (myRev < 2) return `👉 Clique sur ${2 - myRev} de tes cartes cachées pour les retourner.`;
+        if (countRevealed(opp) < 2) return `⏳ En attente que ${opp.name} retourne ses 2 cartes...`;
       }
   
       if (gameState.phase === "playing" || gameState.phase === "last_turn") {
-        if (!isMyTurn()) {
-          return `⏳ Au tour de ${opp.name}...`;
-        }
+        if (!isMyTurn()) return `⏳ Au tour de ${opp.name}...`;
         if (gameState.mustRevealAfterDiscard) {
           return "👉 Tu as jeté la carte : clique sur une de tes cartes cachées (halo vert) pour la retourner.";
         }
@@ -336,7 +330,7 @@
       const me = gameState.players[myIndex];
       const opp = gameState.players[oppIdx];
   
-      const myTurnNow = gameState.phase !== "finished" && gameState.turn === myIndex;
+      const myTurnNow = gameState.phase !== "finished" && gameState.phase !== "reveal_end" && gameState.turn === myIndex;
   
       if (prevState) {
         const oppAction = describeOpponentAction(prevState, gameState, oppIdx);
@@ -354,20 +348,18 @@
         statusBar.classList.toggle("opp-turn", !myTurnNow && gameState.phase !== "finished");
       }
   
-      if (instructionsEl) {
-        instructionsEl.textContent = getWrittenInstruction();
-      }
+      if (instructionsEl) instructionsEl.textContent = getWrittenInstruction();
   
       document.getElementById("opponent-name").textContent = opp.name + (opp.isBot ? " 🤖" : "");
       document.getElementById("opponent-score").textContent = `${opp.score} pts`;
       document.getElementById("my-game-name").textContent = me.name + " (Toi)";
       document.getElementById("my-game-score").textContent = `${me.score} pts`;
   
-      if (oppPill) oppPill.classList.toggle("hidden", !(gameState.turn === oppIdx && gameState.phase !== "finished"));
-      if (myPill) myPill.classList.toggle("hidden", !(gameState.turn === myIndex && gameState.phase !== "finished"));
+      if (oppPill) oppPill.classList.toggle("hidden", !(gameState.turn === oppIdx && gameState.phase !== "finished" && gameState.phase !== "reveal_end"));
+      if (myPill) myPill.classList.toggle("hidden", !(gameState.turn === myIndex && gameState.phase !== "finished" && gameState.phase !== "reveal_end"));
   
-      oppZone.classList.toggle("active-turn", gameState.turn === oppIdx && gameState.phase !== "finished");
-      myZone.classList.toggle("active-turn", gameState.turn === myIndex && gameState.phase !== "finished");
+      oppZone.classList.toggle("active-turn", gameState.turn === oppIdx && gameState.phase !== "finished" && gameState.phase !== "reveal_end");
+      myZone.classList.toggle("active-turn", gameState.turn === myIndex && gameState.phase !== "finished" && gameState.phase !== "reveal_end");
   
       const prevOpp = prevState ? prevState.players[oppIdx] : null;
       const prevMe = prevState ? prevState.players[myIndex] : null;
@@ -375,17 +367,16 @@
       renderGrid(document.getElementById("opponent-grid"), opp, false, prevOpp);
       renderGrid(document.getElementById("my-grid"), me, true, prevMe);
   
+      const lockPiles = gameState.phase === "reveal_end" || gameState.phase === "finished";
+  
       // Pioche
       const deckEl = document.getElementById("game-deck");
       deckEl.className = "skyjo-card deck-card card-back-face";
-      const canDraw = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
+      const canDraw = !lockPiles && isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
         (gameState.phase === "playing" || gameState.phase === "last_turn");
       if (!canDraw) deckEl.classList.add("disabled");
       if (canDraw) deckEl.classList.add("playable-pulse");
-      deckEl.onclick = () => {
-        if (!canDraw) return;
-        onDrawDeck();
-      };
+      deckEl.onclick = () => { if (canDraw) onDrawDeck(); };
   
       // Défausse
       const discardEl = document.getElementById("game-discard");
@@ -394,21 +385,18 @@
       if (gameState.discardTop) {
         discardEl.style.background = gameState.discardTop.color;
         discardEl.textContent = gameState.discardTop.val;
-        const canTakeDiscard = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
+        const canTakeDiscard = !lockPiles && isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
           (gameState.phase === "playing" || gameState.phase === "last_turn");
         discardEl.classList.toggle("clickable", canTakeDiscard);
         if (canTakeDiscard) discardEl.classList.add("playable-pulse");
-        discardEl.onclick = () => {
-          if (!canTakeDiscard) return;
-          onTakeDiscard();
-        };
+        discardEl.onclick = () => { if (canTakeDiscard) onTakeDiscard(); };
       } else {
         discardEl.classList.add("empty-pile");
         discardEl.onclick = null;
       }
   
       if (centerZone) {
-        centerZone.classList.toggle("my-action", isMyTurn() && !gameState.hasDrawn &&
+        centerZone.classList.toggle("my-action", !lockPiles && isMyTurn() && !gameState.hasDrawn &&
           (gameState.phase === "playing" || gameState.phase === "last_turn"));
       }
   
@@ -416,7 +404,7 @@
       const drawnEl = document.getElementById("game-drawn-card");
       const drawnZone = document.querySelector(".center-drawn-zone");
       const btnDiscardDrawn = document.getElementById("btn-discard-drawn");
-      const hasDrawnCard = !!(gameState.hasDrawn && gameState.drawnCard);
+      const hasDrawnCard = !lockPiles && !!(gameState.hasDrawn && gameState.drawnCard);
   
       if (hasDrawnCard) {
         drawnEl.classList.remove("hidden");
@@ -425,11 +413,9 @@
       } else {
         drawnEl.classList.add("hidden");
       }
-      if (drawnZone) {
-        drawnZone.classList.toggle("hidden", !hasDrawnCard);
-      }
+      if (drawnZone) drawnZone.classList.toggle("hidden", !hasDrawnCard);
   
-      const canDiscardDrawn = isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
+      const canDiscardDrawn = !lockPiles && isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
         gameState.drawnCard && !gameState.mustRevealAfterDiscard;
   
       if (canDiscardDrawn) {
@@ -441,8 +427,48 @@
       }
   
       renderRoundOverlay();
+      handleRevealEndTimer();
       scheduleBotIfNeeded();
       maybeAwardCoins();
+    }
+  
+    function handleRevealEndTimer() {
+      clearTimeout(revealEndTimer);
+      if (!gameState || gameState.phase !== "reveal_end") return;
+  
+      const myName = window.playerPseudo || "";
+      const isPilot = gameState.players[0].name === myName;
+  
+      const remaining = Math.max(0, (gameState.revealEndAt || 0) - Date.now());
+  
+      revealEndTimer = setTimeout(() => {
+        if (!gameState || gameState.phase !== "reveal_end") return;
+        if (!isPilot) return;
+        const newState = structuredClone(gameState);
+        finalizeRound(newState);
+        pushState(newState);
+      }, remaining + 80);
+    }
+  
+    function finalizeRound(newState) {
+      newState.players.forEach((p) => {
+        checkColumnsCleared(p);
+        p.roundScore = computeRoundScore(p);
+        p.doubled = false;
+      });
+  
+      const endingPlayer = newState.players[newState.endingPlayer];
+      const otherPlayer = newState.players[newState.endingPlayer === 0 ? 1 : 0];
+  
+      if (endingPlayer.roundScore >= otherPlayer.roundScore) {
+        endingPlayer.roundScore *= 2;
+        endingPlayer.doubled = true;
+      }
+  
+      newState.players.forEach((p) => { p.score += p.roundScore; });
+      newState.phase = "finished";
+      newState.message = "Manche terminée !";
+      return newState;
     }
   
     function renderRoundOverlay() {
@@ -451,6 +477,11 @@
       const content = document.getElementById("round-overlay-content");
       const btn = document.getElementById("btn-next-round");
       if (!overlay || !gameState) return;
+  
+      if (gameState.phase === "reveal_end") {
+        overlay.classList.add("hidden");
+        return;
+      }
   
       if (gameState.phase === "finished") {
         overlay.classList.remove("hidden");
@@ -461,16 +492,35 @@
         if (isGameOver) {
           title.textContent = "Partie terminée ! 🏆";
           content.innerHTML = `
-            <div>${gameState.players.map((p) => `<div>${p.name} : <b>${p.score} pts</b></div>`).join("")}</div>
-            <div style="margin-top:8px">Vainqueur : <b>${winner.name}</b></div>
-            <div style="margin-top:4px">Gain : +15 🪙 (vainqueur) / +5 🪙 (participant)</div>
+            <div class="round-overlay-content">
+              ${gameState.players.map((p) => `
+                <div class="round-score-row ${p.name === winner.name ? "winner" : ""}">
+                  <div class="row-name">${escapeHtml(p.name)}${p.name === winner.name ? " 🏆" : ""}</div>
+                  <div class="row-total">${p.score} pts</div>
+                </div>
+              `).join("")}
+            </div>
+            <div class="round-summary">
+              Vainqueur : <span class="winner-name">${escapeHtml(winner.name)}</span><br>
+              Gain : +15 🪙 (vainqueur) / +5 🪙 (participant)
+            </div>
           `;
           btn.textContent = "Retour au lobby";
           btn.onclick = () => exitGameToLobby();
         } else {
           title.textContent = "Fin de la manche";
           content.innerHTML = `
-            <div>${gameState.players.map((p) => `<div>${p.name} : +${p.roundScore} pts${p.doubled ? " (doublé)" : ""} — total ${p.score}</div>`).join("")}</div>
+            <div class="round-overlay-content">
+              ${gameState.players.map((p) => `
+                <div class="round-score-row ${p.doubled ? "winner" : ""}">
+                  <div>
+                    <div class="row-name">${escapeHtml(p.name)}</div>
+                    <div class="row-detail">+${p.roundScore} pts${p.doubled ? " (doublé ⚠️)" : ""}</div>
+                  </div>
+                  <div class="row-total">${p.score} pts</div>
+                </div>
+              `).join("")}
+            </div>
           `;
           const nextStarter = gameState.roundStarter === 0 ? 1 : 0;
           btn.textContent = "Manche suivante";
@@ -496,25 +546,17 @@
       const otherIdx = actorIdx === 0 ? 1 : 0;
   
       if (newState.endingPlayer !== null && actorIdx !== newState.endingPlayer) {
-        newState.phase = "finished";
+        // Révéler toutes les cartes cachées de tout le monde
         newState.players.forEach((p) => {
+          p.cards.forEach((c) => { if (!c.removed) c.revealed = true; });
           checkColumnsCleared(p);
-          p.roundScore = computeRoundScore(p);
-          p.doubled = false;
+          p.revealedCount = countRevealed(p);
         });
   
-        const endingPlayer = newState.players[newState.endingPlayer];
-        const otherPlayer = newState.players[newState.endingPlayer === 0 ? 1 : 0];
-  
-        if (endingPlayer.roundScore >= otherPlayer.roundScore) {
-          endingPlayer.roundScore *= 2;
-          endingPlayer.doubled = true;
-        }
-  
-        newState.players.forEach((p) => {
-          p.score += p.roundScore;
-        });
-        newState.message = "Manche terminée !";
+        // Phase reveal_end : 5 secondes d'observation avant le décompte
+        newState.phase = "reveal_end";
+        newState.revealEndAt = Date.now() + 5000;
+        newState.message = "Toutes les cartes sont révélées !";
         return newState;
       }
   
@@ -742,6 +784,8 @@
     function scheduleBotIfNeeded() {
       clearTimeout(botTimer);
       if (!gameState) return;
+      if (gameState.phase === "reveal_end" || gameState.phase === "finished") return;
+  
       const bot = gameState.players.find((p) => p.isBot);
       if (!bot) return;
   
@@ -837,7 +881,6 @@
   
     function subscribeToGameRoom(roomId) {
       if (!window.supabaseClient || !roomId) return;
-      // Anti double-abonnement sur le même salon
       if (gameChannel && gameChannelRoomId === roomId) return;
       if (gameChannel && window.supabaseClient) {
         window.supabaseClient.removeChannel(gameChannel);
@@ -875,6 +918,7 @@
         gameChannel = null;
         gameChannelRoomId = null;
       }
+      clearTimeout(revealEndTimer);
       document.getElementById("game-round-overlay").classList.add("hidden");
       document.getElementById("game-screen").classList.add("hidden");
       document.getElementById("skyjo-lobby-screen").classList.remove("hidden");
@@ -886,9 +930,6 @@
   
       const btnLeaveGame = document.getElementById("btn-leave-game");
       if (btnLeaveGame) btnLeaveGame.addEventListener("click", exitGameToLobby);
-  
-      // NB : le bouton "Manche suivante" est géré UNIQUEMENT dans renderRoundOverlay()
-      // (via btn.onclick) → pas de addEventListener ici, sinon double-tir.
   
       const btnRules = document.getElementById("btn-game-rules");
       const rulesModal = document.getElementById("game-rules-modal");

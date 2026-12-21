@@ -1925,3 +1925,128 @@
   .center-drawn-zone.hidden {
     display: none !important;
   }
+
+  /* Lobby : on ne montre QUE les personnages */
+.waiting-slots .slot-card .slot-emoji,
+.waiting-slots .slot-card .slot-name,
+.waiting-slots .slot-card .slot-role {
+  display: none !important;
+}
+
+.waiting-slots .slot-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  width: auto !important;
+}
+
+.waiting-slots .slot-card.empty {
+  background: rgba(255, 255, 255, 0.25) !important;
+  border: 2px dashed rgba(58, 90, 125, 0.25) !important;
+  padding: 12px !important;
+  width: 130px !important;
+}
+
+.waiting-slots .slot-buddy {
+  width: 120px;
+  height: 150px;
+}
+
+/* ==========================================
+   DÉCOMPTE FIN DE MANCHE — LISTE ESPACÉE
+========================================== */
+.round-overlay-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #35506b;
+    margin: 6px 0;
+  }
+  
+  .round-score-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1.5px dashed rgba(58, 90, 125, 0.22);
+    font-weight: 800;
+  }
+  
+  .round-score-row.winner {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+    color: #065f46;
+  }
+  
+  .round-score-row .row-name {
+    font-weight: 900;
+  }
+  
+  .round-score-row .row-detail {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #6486a8;
+  }
+  
+  .round-score-row .row-total {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #b07d1a;
+  }
+  
+  .round-summary {
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 16px;
+    background: rgba(234, 244, 255, 0.7);
+    border: 2px solid #ffffff;
+    text-align: center;
+    font-weight: 800;
+    color: #2f4a66;
+  }
+  
+  .round-summary .winner-name {
+    color: #065f46;
+    font-weight: 900;
+  }
+  
+  /* ==========================================
+     LOBBY — QUE LES AVATARS (sans cadre/pseudo)
+  ========================================== */
+  .waiting-slots .slot-card .slot-emoji,
+  .waiting-slots .slot-card .slot-name,
+  .waiting-slots .slot-card .slot-role {
+    display: none !important;
+  }
+  
+  .waiting-slots .slot-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: auto !important;
+  }
+  
+  .waiting-slots .slot-card.empty {
+    background: rgba(255, 255, 255, 0.25) !important;
+    border: 2px dashed rgba(58, 90, 125, 0.25) !important;
+    padding: 12px !important;
+    width: 130px !important;
+  }
+  
+  .waiting-slots .slot-buddy {
+    width: 120px;
+    height: 150px;
+  }
+
+  .waiting-slots .slot-buddy svg {
+    width: 100%;
+    height: 100%;
+    max-width: 140px;
+  }

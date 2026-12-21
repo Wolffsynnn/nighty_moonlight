@@ -814,6 +814,7 @@ function initApp() {
         name: hostName,
         is_bot: false,
         is_host: true,
+        avatar: window.playerAvatar || {},
       }];
 
       const BOT_POOL = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
@@ -825,6 +826,16 @@ function initApp() {
           name: botNames[i % botNames.length],
           is_bot: true,
           is_host: false,
+        });
+      }
+
+      for (let i = 0; i < createBots; i++) {
+        playersToInsert.push({
+          room_id: insertedRoom.id,
+          name: botNames[i % botNames.length],
+          is_bot: true,
+          is_host: false,
+          avatar: {}, // les bots n'ont pas d'avatar custom → défaut
         });
       }
 
@@ -982,12 +993,13 @@ function initApp() {
     const alreadyIn = room.players.some((p) => !p.is_bot && p.name === pseudo);
 
     if (!alreadyIn) {
-      const { error } = await supabaseClient.from("room_players").insert([{
-        room_id: room.id,
-        name: pseudo,
-        is_bot: false,
-        is_host: false,
-      }]);
+        const { error } = await supabaseClient.from("room_players").insert([{
+            room_id: room.id,
+            name: pseudo,
+            is_bot: false,
+            is_host: false,
+            avatar: window.playerAvatar || {},
+          }]);
 
       if (error) {
         console.error("Erreur joinRoom:", error);
@@ -1025,6 +1037,7 @@ function initApp() {
   function openWaitingRoom(room, asHost) {
     activeRoom = room;
     window.currentRoom = room;
+    refreshWaitingPlayers();
 
     const pseudo = window.playerPseudo || "Joueur";
     isHostInActiveRoom = (room.host === pseudo);
@@ -1058,13 +1071,14 @@ function initApp() {
       .eq("room_id", activeRoom.id)
       .order("created_at", { ascending: true });
 
-    if (!error && data) {
-      activeRoom.players = data.map((p) => ({
-        name: p.name,
-        is_bot: p.is_bot,
-        is_host: p.is_host,
-      }));
-    }
+      if (!error && data) {
+        activeRoom.players = data.map((p) => ({
+          name: p.name,
+          is_bot: p.is_bot,
+          is_host: p.is_host,
+          avatar: p.avatar || {},
+        }));
+      }
     renderWaitingSlots();
   }
 
@@ -1113,13 +1127,19 @@ function initApp() {
 
       card.innerHTML = `
         <div class="slot-emoji">${emoji}</div>
-        <div class="slot-buddy">${buildBlackBuddySvg()}</div>
+        <div class="slot-buddy">${renderSlotAvatar(player)}</div>
         <div class="slot-name">${escapeHtml(player.name)}</div>
         <div class="slot-role ${roleClass}">${roleLabel}</div>
       `;
 
       waitingSlots.appendChild(card);
     }
+  }
+
+  function renderSlotAvatar(player) {
+    if (!window.renderAvatarSVG) return "";
+    if (player.is_bot) return window.renderAvatarSVG({});
+    return window.renderAvatarSVG(player.avatar || {});
   }
 
   function updateWaitingControls() {
