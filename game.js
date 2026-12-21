@@ -1,5 +1,5 @@
 /* ==========================================
-   Z-SKYJO — Plateau de jeu 1v1 + Supabase
+   Z-SKYJO — Plateau 1v1 + Supabase + Animations
 ========================================== */
 (function () {
     const SKYJO_DECK_COUNTS = {
@@ -21,9 +21,7 @@
       const deck = [];
       for (const [k, count] of Object.entries(SKYJO_DECK_COUNTS)) {
         const val = parseInt(k, 10);
-        for (let i = 0; i < count; i++) {
-          deck.push({ val, color: skyjoColor(val) });
-        }
+        for (let i = 0; i < count; i++) deck.push({ val, color: skyjoColor(val) });
       }
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -44,10 +42,7 @@
       const deck = buildDeck();
       const players = playersRaw.slice(0, 2).map((p, idx) => {
         const cards = [];
-        for (let i = 0; i < 12; i++) {
-          const c = deck.pop();
-          cards.push(makeCard(c.val));
-        }
+        for (let i = 0; i < 12; i++) cards.push(makeCard(deck.pop().val));
         return {
           name: p.name || (idx === 0 ? "Joueur 1" : "Adversaire"),
           isBot: !!p.is_bot || !!p.isBot,
@@ -126,28 +121,88 @@
     let myIndex = 0;
     let botTimer = null;
     let coinsAwardedKey = null;
+    let bannerTimer = null;
   
     function isMyTurn() {
       return gameState && gameState.phase !== "finished" && gameState.turn === myIndex;
     }
   
+    function showActionBanner(text) {
+      if (!text) return;
+      let banner = document.getElementById("game-action-banner");
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "game-action-banner";
+        document.body.appendChild(banner);
+      }
+      banner.textContent = text;
+      banner.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => banner.classList.remove("show"), 2200);
+    }
+  
     function drawCardFromDeck(newState) {
       if (!newState.deck || newState.deck.length === 0) {
-        // Recyclage simple : on refait un deck sauf la carte de défausse du dessus
         const fresh = buildDeck();
-        const top = newState.discardTop;
-        newState.deck = fresh.filter((c) => !top || c.val !== top.val || true);
-        if (top) newState.deck.unshift({ ...top });
-        newState.discardTop = newState.deck.pop();
+        newState.deck = fresh;
         newState.message = "Pioche recyclée !";
       }
       return newState.deck.pop();
     }
   
+    function describeOpponentAction(prev, next, oppIdx) {
+      if (!prev || !next || !prev.players || !next.players) return null;
+      const pOpp = prev.players[oppIdx];
+      const nOpp = next.players[oppIdx];
+      if (!pOpp || !nOpp) return null;
+      const prefix = nOpp.isBot ? "🤖" : "🧑";
+  
+      // Révélation initiale
+      const prevRev = countRevealed(pOpp);
+      const nextRev = countRevealed(nOpp);
+      if (prevRev < nextRev && next.phase === "reveal") {
+        return `${prefix} ${nOpp.name} a retourné une carte`;
+      }
+      if (prev.phase === "reveal" && next.phase !== "reveal") {
+        return `Les 2 cartes sont retournées — c'est parti !`;
+      }
+  
+      if (next.phase === "finished" && prev.phase !== "finished") {
+        return `🏁 Manche terminée !`;
+      }
+  
+      // Pioche / prise défausse
+      if (!prev.hasDrawn && next.hasDrawn && next.turn === oppIdx) {
+        if (next.drawnFrom === "discard") return `${prefix} ${nOpp.name} a pris la défausse`;
+        return `${prefix} ${nOpp.name} a pioché une carte`;
+      }
+  
+      // Remplacement ou jet + retournement
+      if (prev.hasDrawn && !next.hasDrawn && prev.turn === oppIdx) {
+        let valueChanged = false;
+        for (let i = 0; i < 12; i++) {
+          if (pOpp.cards[i].val !== nOpp.cards[i].val) {
+            valueChanged = true;
+            break;
+          }
+        }
+        if (valueChanged) {
+          return `${prefix} ${nOpp.name} a remplacé une carte`;
+        }
+        if (prevRev < nextRev) {
+          return `${prefix} ${nOpp.name} a jeté puis retourné une carte`;
+        }
+        return `${prefix} ${nOpp.name} a joué`;
+      }
+  
+      return null;
+    }
+  
     async function pushState(newState) {
+      const prev = gameState;
       gameState = newState;
       newState.updatedAt = Date.now();
-      renderGame();
+      renderGame(prev);
       if (!window.supabaseClient || !currentRoomId) return;
   
       const { error } = await window.supabaseClient
@@ -156,7 +211,6 @@
         .eq("id", currentRoomId);
   
       if (error) console.error("Erreur sync game_state:", error);
-  
       maybeAwardCoins();
     }
   
@@ -173,6 +227,10 @@
         el.textContent = card.val;
       }
   
+      if (options.extraClasses) {
+        options.extraClasses.forEach((c) => el.classList.add(c));
+      }
+  
       if (options.clickable) {
         el.classList.add("clickable");
         el.addEventListener("click", options.onClick);
@@ -180,27 +238,47 @@
       return el;
     }
   
-    function renderGrid(container, player, isMyGrid) {
+    function renderGrid(container, player, isMyGrid, prevPlayer) {
       container.innerHTML = "";
       const revCount = countRevealed(player);
   
       player.cards.forEach((card, idx) => {
         let clickable = false;
+        let glow = false;
   
         if (isMyGrid && !card.removed) {
           if (gameState.phase === "reveal") {
             clickable = !card.revealed && revCount < 2;
+            glow = clickable;
           } else if ((gameState.phase === "playing" || gameState.phase === "last_turn") && isMyTurn()) {
             if (gameState.mustRevealAfterDiscard) {
               clickable = !card.revealed;
+              glow = clickable;
             } else if (gameState.hasDrawn) {
               clickable = true;
+              glow = true;
             }
+          }
+        }
+  
+        const extraClasses = [];
+        if (glow) extraClasses.push("playable-glow");
+  
+        // Détection des changements pour les animations
+        const prevCard = prevPlayer && prevPlayer.cards ? prevPlayer.cards[idx] : null;
+        if (prevCard) {
+          if (!prevCard.removed && card.removed) {
+            extraClasses.push("anim-remove");
+          } else if (!prevCard.revealed && card.revealed) {
+            extraClasses.push("anim-reveal");
+          } else if (prevCard.revealed && card.revealed && prevCard.val !== card.val) {
+            extraClasses.push("anim-replace");
           }
         }
   
         const el = cardEl(card, {
           clickable,
+          extraClasses,
           onClick: () => onMyCardClick(idx),
         });
         container.appendChild(el);
@@ -220,29 +298,29 @@
       if (gameState.phase === "reveal") {
         const myRev = countRevealed(me);
         if (myRev < 2) {
-          return `Début de manche : clique sur ${2 - myRev} de tes cartes cachées pour les retourner.`;
+          return `👉 Clique sur ${2 - myRev} de tes cartes cachées pour les retourner.`;
         }
         if (countRevealed(opp) < 2) {
-          return `En attente que ${opp.name} retourne ses 2 cartes...`;
+          return `⏳ En attente que ${opp.name} retourne ses 2 cartes...`;
         }
       }
   
       if (gameState.phase === "playing" || gameState.phase === "last_turn") {
         if (!isMyTurn()) {
-          return `Au tour de ${opp.name}. Attends qu'il joue...`;
+          return `⏳ Au tour de ${opp.name}...`;
         }
         if (gameState.mustRevealAfterDiscard) {
-          return "Tu as jeté la carte piochée : clique maintenant sur une de tes cartes cachées pour la retourner.";
+          return "👉 Tu as jeté la carte : clique sur une de tes cartes cachées (halo vert) pour la retourner.";
         }
         if (gameState.hasDrawn && gameState.drawnCard) {
-          return `Carte prise : ${gameState.drawnCard.val}. Clique sur une de tes cartes pour la remplacer, ou sur « Jeter ».`;
+          return `👉 Carte prise : ${gameState.drawnCard.val}. Clique sur une de tes cartes pour la remplacer, ou sur « Jeter » (en rouge).`;
         }
-        return "À toi : clique sur la Pioche au centre, ou prends la carte de la Défausse.";
+        return "👉 À toi : clique sur la Pioche (halo bleu) ou prends la carte de la Défausse.";
       }
       return "";
     }
   
-    function renderGame() {
+    function renderGame(prevState = null) {
       const screen = document.getElementById("game-screen");
       if (!screen || !gameState) return;
   
@@ -253,12 +331,19 @@
       const myZone = document.getElementById("game-player-zone");
       const oppPill = document.getElementById("opponent-turn-pill");
       const myPill = document.getElementById("my-turn-pill");
+      const centerZone = document.querySelector(".game-center-zone");
   
       const oppIdx = myIndex === 0 ? 1 : 0;
       const me = gameState.players[myIndex];
       const opp = gameState.players[oppIdx];
   
       const myTurnNow = gameState.phase !== "finished" && gameState.turn === myIndex;
+  
+      // Bandeau d'action adverse
+      if (prevState) {
+        const oppAction = describeOpponentAction(prevState, gameState, oppIdx);
+        if (oppAction) showActionBanner(oppAction);
+      }
   
       if (msgEl) {
         msgEl.textContent = myTurnNow && gameState.phase !== "reveal"
@@ -286,8 +371,11 @@
       oppZone.classList.toggle("active-turn", gameState.turn === oppIdx && gameState.phase !== "finished");
       myZone.classList.toggle("active-turn", gameState.turn === myIndex && gameState.phase !== "finished");
   
-      renderGrid(document.getElementById("opponent-grid"), opp, false);
-      renderGrid(document.getElementById("my-grid"), me, true);
+      const prevOpp = prevState ? prevState.players[oppIdx] : null;
+      const prevMe = prevState ? prevState.players[myIndex] : null;
+  
+      renderGrid(document.getElementById("opponent-grid"), opp, false, prevOpp);
+      renderGrid(document.getElementById("my-grid"), me, true, prevMe);
   
       // Pioche
       const deckEl = document.getElementById("game-deck");
@@ -295,6 +383,7 @@
       const canDraw = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
         (gameState.phase === "playing" || gameState.phase === "last_turn");
       if (!canDraw) deckEl.classList.add("disabled");
+      if (canDraw) deckEl.classList.add("playable-pulse");
       deckEl.onclick = () => {
         if (!canDraw) return;
         onDrawDeck();
@@ -310,6 +399,7 @@
         const canTakeDiscard = isMyTurn() && !gameState.hasDrawn && !gameState.mustRevealAfterDiscard &&
           (gameState.phase === "playing" || gameState.phase === "last_turn");
         discardEl.classList.toggle("clickable", canTakeDiscard);
+        if (canTakeDiscard) discardEl.classList.add("playable-pulse");
         discardEl.onclick = () => {
           if (!canTakeDiscard) return;
           onTakeDiscard();
@@ -319,20 +409,31 @@
         discardEl.onclick = null;
       }
   
-      // Carte piochée au centre
+      if (centerZone) {
+        centerZone.classList.toggle("my-action", isMyTurn() && !gameState.hasDrawn &&
+          (gameState.phase === "playing" || gameState.phase === "last_turn"));
+      }
+  
+      // Carte piochée au centre + bouton Jeter
       const drawnEl = document.getElementById("game-drawn-card");
       const btnDiscardDrawn = document.getElementById("btn-discard-drawn");
       const canDiscardDrawn = isMyTurn() && gameState.hasDrawn && gameState.drawnFrom === "deck" &&
         gameState.drawnCard && !gameState.mustRevealAfterDiscard;
   
-      if (canDiscardDrawn) {
+      if (gameState.hasDrawn && gameState.drawnCard) {
         drawnEl.classList.remove("hidden");
         drawnEl.style.background = gameState.drawnCard.color;
         drawnEl.textContent = gameState.drawnCard.val;
-        btnDiscardDrawn.classList.remove("hidden");
       } else {
         drawnEl.classList.add("hidden");
+      }
+  
+      if (canDiscardDrawn) {
+        btnDiscardDrawn.classList.remove("hidden");
+        btnDiscardDrawn.classList.add("pulse-btn");
+      } else {
         btnDiscardDrawn.classList.add("hidden");
+        btnDiscardDrawn.classList.remove("pulse-btn");
       }
   
       renderRoundOverlay();
@@ -425,7 +526,6 @@
   
     function onDrawDeck() {
       if (!isMyTurn() || gameState.hasDrawn || gameState.mustRevealAfterDiscard) return;
-  
       const newState = structuredClone(gameState);
       const card = drawCardFromDeck(newState);
       if (!card) return;
@@ -441,7 +541,6 @@
       const newState = structuredClone(gameState);
       newState.drawnCard = { ...newState.discardTop };
       newState.drawnFrom = "discard";
-      // On ne remplace pas la défausse tout de suite : elle sera remplie par la carte échangée
       newState.discardTop = null;
       newState.hasDrawn = true;
       newState.message = "Remplace obligatoirement une de tes cartes avec celle-ci.";
@@ -519,9 +618,6 @@
       }
     }
   
-    /* ==========================================
-       BOT INTELLIGENT : GARDE LES PETITES CARTES
-    ========================================== */
     function findWorstCardIndex(player) {
       let worstIdx = -1;
       let worstVal = -Infinity;
@@ -628,9 +724,7 @@
             newState.drawnCard = null;
   
             const smallestHidden = findSmallestHiddenIndex(b);
-            if (smallestHidden >= 0) {
-              b.cards[smallestHidden].revealed = true;
-            }
+            if (smallestHidden >= 0) b.cards[smallestHidden].revealed = true;
             b.revealedCount = countRevealed(b);
   
             endTurnAndCheckRound(newState, botIdx);
@@ -652,7 +746,7 @@
         gameState.turn === gameState.players.indexOf(bot);
   
       if (needReveal || botTurn) {
-        botTimer = setTimeout(() => runBotStep(), 800);
+        botTimer = setTimeout(() => runBotStep(), 850);
       }
     }
   
@@ -682,7 +776,7 @@
       const sorted = [...gameState.players].sort((a, b) => a.score - b.score);
       const winnerName = sorted[0].name;
       const myName = window.playerPseudo || "";
-      const gained = winnerName === myName ? 15 : 5; // +5 participation, +10 bonus victoire
+      const gained = winnerName === myName ? 15 : 5;
   
       window.playerCoins = (window.playerCoins ?? 50) + gained;
   
@@ -733,7 +827,7 @@
       document.getElementById("waiting-room-screen").classList.add("hidden");
       document.getElementById("skyjo-lobby-screen").classList.add("hidden");
       document.getElementById("game-screen").classList.remove("hidden");
-      renderGame();
+      renderGame(null);
       subscribeToGameRoom(currentRoomId);
     }
   
@@ -756,8 +850,9 @@
                 myIndex = row.game_state.players[0].name === (window.playerPseudo || "") ? 0 : 1;
                 enterGameScreen(row.game_state);
               } else {
+                const prev = gameState;
                 gameState = row.game_state;
-                renderGame();
+                renderGame(prev);
                 maybeAwardCoins();
               }
             }
