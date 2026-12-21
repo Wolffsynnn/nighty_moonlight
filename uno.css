@@ -389,3 +389,14 @@
     0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
     100% { transform: translateX(-50%) scale(1); opacity: 1; }
   }
+
+  /* Bouton Passer dans la zone centrale */
+.uno-center-zone #btn-uno-pass {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  
+  .uno-center-zone #btn-uno-pass.hidden {
+    display: none !important;
+  }
