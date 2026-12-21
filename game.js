@@ -54,6 +54,7 @@
           isHost: !!p.is_host || !!p.isHost,
           score: prevScores ? (prevScores[idx] || 0) : 0,
           roundScore: 0,
+          doubled: false,
           revealedCount: 0,
           cards,
         };
@@ -69,6 +70,7 @@
           isHost: false,
           score: 0,
           roundScore: 0,
+          doubled: false,
           revealedCount: 0,
           cards,
         });
@@ -123,9 +125,23 @@
     let gameState = null;
     let myIndex = 0;
     let botTimer = null;
+    let coinsAwardedKey = null;
   
     function isMyTurn() {
       return gameState && gameState.phase !== "finished" && gameState.turn === myIndex;
+    }
+  
+    function drawCardFromDeck(newState) {
+      if (!newState.deck || newState.deck.length === 0) {
+        // Recyclage simple : on refait un deck sauf la carte de défausse du dessus
+        const fresh = buildDeck();
+        const top = newState.discardTop;
+        newState.deck = fresh.filter((c) => !top || c.val !== top.val || true);
+        if (top) newState.deck.unshift({ ...top });
+        newState.discardTop = newState.deck.pop();
+        newState.message = "Pioche recyclée !";
+      }
+      return newState.deck.pop();
     }
   
     async function pushState(newState) {
@@ -140,6 +156,8 @@
         .eq("id", currentRoomId);
   
       if (error) console.error("Erreur sync game_state:", error);
+  
+      maybeAwardCoins();
     }
   
     function cardEl(card, options = {}) {
@@ -319,6 +337,7 @@
   
       renderRoundOverlay();
       scheduleBotIfNeeded();
+      maybeAwardCoins();
     }
   
     function renderRoundOverlay() {
@@ -338,15 +357,15 @@
           title.textContent = "Partie terminée ! 🏆";
           content.innerHTML = `
             <div>${gameState.players.map((p) => `<div>${p.name} : <b>${p.score} pts</b></div>`).join("")}</div>
-            <div style="margin-top:8px">Vainqueur : <b>${winner.name}</b> (+10 🪙)</div>
-            <div>Autres joueurs : +5 🪙</div>
+            <div style="margin-top:8px">Vainqueur : <b>${winner.name}</b></div>
+            <div style="margin-top:4px">Gain : +15 🪙 (vainqueur) / +5 🪙 (participant)</div>
           `;
           btn.textContent = "Retour au lobby";
           btn.onclick = () => exitGameToLobby();
         } else {
           title.textContent = "Fin de la manche";
           content.innerHTML = `
-            <div>${gameState.players.map((p) => `<div>${p.name} : +${p.roundScore} pts (total ${p.score})</div>`).join("")}</div>
+            <div>${gameState.players.map((p) => `<div>${p.name} : +${p.roundScore} pts${p.doubled ? " (doublé)" : ""} — total ${p.score}</div>`).join("")}</div>
           `;
           const nextStarter = gameState.roundStarter === 0 ? 1 : 0;
           btn.textContent = "Manche suivante";
@@ -377,12 +396,15 @@
         newState.players.forEach((p) => {
           checkColumnsCleared(p);
           p.roundScore = computeRoundScore(p);
+          p.doubled = false;
         });
   
         const endingPlayer = newState.players[newState.endingPlayer];
         const otherPlayer = newState.players[newState.endingPlayer === 0 ? 1 : 0];
+  
         if (endingPlayer.roundScore >= otherPlayer.roundScore) {
           endingPlayer.roundScore *= 2;
+          endingPlayer.doubled = true;
         }
   
         newState.players.forEach((p) => {
@@ -403,10 +425,10 @@
   
     function onDrawDeck() {
       if (!isMyTurn() || gameState.hasDrawn || gameState.mustRevealAfterDiscard) return;
-      if (!gameState.deck || gameState.deck.length === 0) return;
   
       const newState = structuredClone(gameState);
-      const card = newState.deck.pop();
+      const card = drawCardFromDeck(newState);
+      if (!card) return;
       newState.drawnCard = { val: card.val, color: card.color };
       newState.drawnFrom = "deck";
       newState.hasDrawn = true;
@@ -419,7 +441,8 @@
       const newState = structuredClone(gameState);
       newState.drawnCard = { ...newState.discardTop };
       newState.drawnFrom = "discard";
-      newState.discardTop = newState.deck.length > 0 ? newState.deck.pop() : null;
+      // On ne remplace pas la défausse tout de suite : elle sera remplie par la carte échangée
+      newState.discardTop = null;
       newState.hasDrawn = true;
       newState.message = "Remplace obligatoirement une de tes cartes avec celle-ci.";
       pushState(newState);
@@ -538,7 +561,6 @@
   
       const bot = gameState.players[botIdx];
   
-      // Révélation : le bot retourne les 2 plus petites cartes
       if (gameState.phase === "reveal" && countRevealed(bot) < 2) {
         const newState = structuredClone(gameState);
         const b = newState.players[botIdx];
@@ -568,16 +590,16 @@
         const worstCard = worstIdx >= 0 ? b.cards[worstIdx] : null;
   
         if (!newState.hasDrawn) {
-          // Prend la défausse si elle est plus petite que sa pire carte
           if (newState.discardTop && worstCard && newState.discardTop.val < worstCard.val) {
             newState.drawnCard = { ...newState.discardTop };
             newState.drawnFrom = "discard";
-            newState.discardTop = newState.deck.pop();
+            newState.discardTop = null;
             newState.hasDrawn = true;
             pushState(newState);
             return;
           } else {
-            const card = newState.deck.pop();
+            const card = drawCardFromDeck(newState);
+            if (!card) return;
             newState.drawnCard = { val: card.val, color: card.color };
             newState.drawnFrom = "deck";
             newState.hasDrawn = true;
@@ -586,7 +608,6 @@
           }
         } else if (newState.hasDrawn && newState.drawnCard) {
           if (worstCard && newState.drawnCard.val < worstCard.val) {
-            // Remplace sa plus grosse carte par la plus petite
             const oldVal = worstCard.val;
             worstCard.val = newState.drawnCard.val;
             worstCard.color = newState.drawnCard.color;
@@ -601,7 +622,6 @@
             pushState(newState);
             return;
           } else {
-            // Jette et révèle la plus petite carte cachée
             newState.discardTop = { ...newState.drawnCard };
             newState.hasDrawn = false;
             newState.drawnFrom = null;
@@ -649,23 +669,35 @@
       pushState(newState);
     }
   
-    async function awardCoinsOnGameEnd() {
-      if (!gameState || !window.currentUser || !window.supabaseClient) return;
+    async function maybeAwardCoins() {
+      if (!gameState || gameState.phase !== "finished") return;
+      const isGameOver = gameState.players.some((p) => p.score >= 100);
+      if (!isGameOver) return;
+      if (!window.currentUser || !window.supabaseClient || !currentRoomId) return;
+  
+      const key = `${currentRoomId}-${gameState.roundStarter}-${gameState.players.map(p=>p.score).join("-")}`;
+      if (coinsAwardedKey === key) return;
+      coinsAwardedKey = key;
+  
       const sorted = [...gameState.players].sort((a, b) => a.score - b.score);
       const winnerName = sorted[0].name;
       const myName = window.playerPseudo || "";
-      const gained = winnerName === myName ? 10 : 5;
+      const gained = winnerName === myName ? 15 : 5; // +5 participation, +10 bonus victoire
+  
       window.playerCoins = (window.playerCoins ?? 50) + gained;
   
       await window.supabaseClient
         .from("profiles")
         .update({ coins: window.playerCoins })
         .eq("id", window.currentUser.id);
+  
+      window.showToast(`+${gained} 🪙 gagnés !`);
     }
   
     window.startSkyjoGame = async function (room) {
       if (!room || !window.supabaseClient) return;
       currentRoomId = room.id;
+      coinsAwardedKey = null;
   
       const { data: playersData } = await window.supabaseClient
         .from("room_players")
@@ -724,12 +756,9 @@
                 myIndex = row.game_state.players[0].name === (window.playerPseudo || "") ? 0 : 1;
                 enterGameScreen(row.game_state);
               } else {
-                const wasFinished = gameState?.phase === "finished";
                 gameState = row.game_state;
                 renderGame();
-                if (!wasFinished && gameState.phase === "finished") {
-                  awardCoinsOnGameEnd();
-                }
+                maybeAwardCoins();
               }
             }
           }
