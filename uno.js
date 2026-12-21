@@ -1,12 +1,14 @@
 /* ==========================================
-   Z-UNO — Complet : Solo + Équipe + Règles config
+   Z-UNO — Complet : Solo + Équipe + Règles actives
 ========================================== */
 (function () {
     const UNO_COLORS = ["red", "yellow", "green", "blue"];
     const UNO_COLOR_HEX = { red: "#f56565", yellow: "#ecc94b", green: "#68d391", blue: "#63b3ed", wild: "#2d3748" };
     const BOT_NAMES = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
   
-    /* DECK */
+    /* ==========================================
+       DECK & ÉTAT INITIAL
+    ========================================== */
     function buildUnoDeck() {
       const deck = []; let id = 0;
       const push = (color, type, value) => deck.push({ id: id++, color, type, value });
@@ -25,16 +27,17 @@
     }
     function isWildCard(card) { return card && (card.type === "wild" || card.type === "wild4" || card.type === "wild_draw5"); }
     function isDrawCard(card) { return card && (card.type === "draw2" || card.type === "wild4" || card.type === "draw5" || card.type === "wild_draw5"); }
+    function isSpecialCard(card) {
+      return card && (card.type === "skip" || card.type === "reverse" || card.type === "draw2" || card.type === "wild" || card.type === "wild4" || card.type === "draw5" || card.type === "wild_draw5");
+    }
   
+    // Règle de jouabilité (avec cumul configurable)
     function isCardPlayable(card, topCard, currentColor, pendingDrawType = null, rules = null) {
       if (!card || !topCard) return false;
-      const cumulEnabled = rules?.cumul !== false;
+      const cumulEnabled = rules ? !!rules.cumul : true;
       if (pendingDrawType && cumulEnabled) {
         if (!isDrawCard(card)) return false;
-        if (pendingDrawType === "heavy" && !rules?.cumulMix) {
-          return card.type === "wild4" || card.type === "draw5" || card.type === "wild_draw5";
-        }
-        if (pendingDrawType === "heavy" && rules?.cumulMix) {
+        if (pendingDrawType === "heavy") {
           return card.type === "wild4" || card.type === "draw5" || card.type === "wild_draw5";
         }
         return true;
@@ -44,6 +47,12 @@
       if (card.type === "number" && topCard.type === "number" && card.value === topCard.value) return true;
       if (card.type !== "number" && card.type === topCard.type) return true;
       return false;
+    }
+  
+    // Interdiction de finir sur carte spéciale
+    function violatesNoSpecialFinish(card, handLength, rules) {
+      if (!rules || !rules.noSpecialFinish) return false;
+      return handLength === 1 && isSpecialCard(card);
     }
   
     function dealUnoHands(deck, playersCount, handSize = 7) {
@@ -79,6 +88,9 @@
       };
     }
   
+    /* ==========================================
+       ÉTAT GLOBAL
+    ========================================== */
     let unoState = null;
     let unoMyIndex = 0;
     let unoBotTimer = null;
@@ -91,7 +103,11 @@
     let unoIsHost = false;
     let unoWaitingChannel = null;
   
+    /* ==========================================
+       RENDU
+    ========================================== */
     function colorHex(color) { return UNO_COLOR_HEX[color] || "#2d3748"; }
+  
     function cardLabel(card) {
       if (!card) return "";
       if (card.type === "number") return String(card.value);
@@ -153,7 +169,8 @@
       const me = unoState.players[unoMyIndex];
       const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
       me.hand.forEach((card, cardIdx) => {
-        const canPlay = myTurn && isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, unoState.rules);
+        let canPlay = myTurn && isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, unoState.rules);
+        if (canPlay && violatesNoSpecialFinish(card, me.hand.length, unoState.rules)) canPlay = false;
         const el = document.createElement("div");
         el.className = "uno-card uno-hand-card";
         el.textContent = cardLabel(card);
@@ -258,7 +275,9 @@
       renderUnoRoundOverlay(); maybeShowSayUnoButton(); scheduleUnoBotIfNeeded();
     }
   
-    /* LOGIQUE */
+    /* ==========================================
+       LOGIQUE DE JEU
+    ========================================== */
     function nextPlayerIndex(state, fromIdx) { const n = state.players.length; return (fromIdx + state.direction + n) % n; }
     function advanceTurn(state, skipCount = 0) {
       let idx = state.turn; for (let i = 0; i <= skipCount; i++) idx = nextPlayerIndex(state, idx); state.turn = idx;
@@ -282,10 +301,9 @@
     }
     function finishUnoRound(state, winnerIdx) {
       const mode = state.mode || "solo";
-      const rules = state.rules || { score: 500 };
       if (mode === "team") {
         const winnerTeam = state.players[winnerIdx].team;
-        state.players.forEach((p, i) => {
+        state.players.forEach((p) => {
           p.roundScore = (p.team === winnerTeam) ? 275 : 0;
           p.score += p.roundScore;
         });
@@ -302,8 +320,45 @@
       state.message = `${state.players[winnerIdx].name} a gagné la manche !`;
     }
   
+    // --- Règle 7-0 ---
+    function applySevenZero(state, card, actorIdx) {
+      if (!state.rules || !state.rules.sevenZero) return false;
+      if (card.type !== "number") return false;
+      if (card.value === 7) {
+        const actor = state.players[actorIdx];
+        let targetIdx = -1; let minLen = Infinity;
+        state.players.forEach((p, i) => {
+          if (i === actorIdx) return;
+          if (p.hand.length < minLen) { minLen = p.hand.length; targetIdx = i; }
+        });
+        if (targetIdx !== -1) {
+          const tmp = actor.hand;
+          actor.hand = state.players[targetIdx].hand;
+          state.players[targetIdx].hand = tmp;
+          state.message = `${actor.name} a joué un 7 et échangé sa main avec ${state.players[targetIdx].name} !`;
+          showUnoBanner(`7-0 ! ${actor.name} échange sa main`);
+          return true;
+        }
+      }
+      if (card.value === 0) {
+        const hands = state.players.map((p) => p.hand);
+        const n = state.players.length;
+        for (let i = 0; i < n; i++) {
+          const target = (i + state.direction + n) % n;
+          state.players[target].hand = hands[i];
+        }
+        state.message = `0 ! Toutes les mains passent au voisin.`;
+        showUnoBanner(`0 ! Les mains tournent`);
+        return true;
+      }
+      return false;
+    }
+  
     function applyEffect(state, card, actorIdx) {
       if (!isWildCard(card)) state.currentColor = card.color;
+      // 7-0 : si activé et carte = 7/0, on échange d'abord les mains
+      const sevenZeroApplied = applySevenZero(state, card, actorIdx);
+  
       switch (card.type) {
         case "skip": advanceTurn(state, 1); state.message = `${state.players[state.turn].name} est passé !`; break;
         case "reverse":
@@ -311,25 +366,57 @@
           else { state.direction *= -1; advanceTurn(state, 0); state.message = `Inversion ! Le sens change.`; }
           break;
         case "draw2":
-          state.pendingDraw += 2; state.pendingDrawType = "light"; advanceTurn(state, 0);
-          state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`; break;
+          if (state.rules && state.rules.cumul === false) {
+            const nextIdx = nextPlayerIndex(state, actorIdx);
+            drawCardsTo(state, nextIdx, 2);
+            advanceTurn(state, 1);
+            state.message = `${state.players[nextIdx].name} pioche 2 et passe !`;
+          } else {
+            state.pendingDraw += 2; state.pendingDrawType = "light"; advanceTurn(state, 0);
+            state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`;
+          }
+          break;
         case "wild4":
-          state.pendingDraw += 4; state.pendingDrawType = "heavy"; advanceTurn(state, 0);
-          state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`; break;
+          if (state.rules && state.rules.cumul === false) {
+            const nextIdx = nextPlayerIndex(state, actorIdx);
+            drawCardsTo(state, nextIdx, 4);
+            advanceTurn(state, 1);
+            state.message = `${state.players[nextIdx].name} pioche 4 et passe !`;
+          } else {
+            state.pendingDraw += 4; state.pendingDrawType = "heavy"; advanceTurn(state, 0);
+            state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`;
+          }
+          break;
         case "draw5": case "wild_draw5":
-          state.pendingDraw += 5; state.pendingDrawType = "heavy"; advanceTurn(state, 0);
-          state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`; break;
-        default: advanceTurn(state, 0); state.message = `Au tour de ${state.players[state.turn].name}`;
+          if (state.rules && state.rules.cumul === false) {
+            const nextIdx = nextPlayerIndex(state, actorIdx);
+            drawCardsTo(state, nextIdx, 5);
+            advanceTurn(state, 1);
+            state.message = `${state.players[nextIdx].name} pioche 5 et passe !`;
+          } else {
+            state.pendingDraw += 5; state.pendingDrawType = "heavy"; advanceTurn(state, 0);
+            state.message = `+${state.pendingDraw} pour ${state.players[state.turn].name}`;
+          }
+          break;
+        default:
+          if (!sevenZeroApplied) {
+            advanceTurn(state, 0);
+            state.message = `Au tour de ${state.players[state.turn].name}`;
+          }
       }
     }
   
-    /* INTERACTIONS */
+    /* ==========================================
+       INTERACTIONS JOUEUR
+    ========================================== */
     function onUnoPlayCard(cardIdx) {
       if (!unoState || unoState.phase !== "playing") return;
       const myTurn = unoState.turn === unoMyIndex; if (!myTurn) return;
       const me = unoState.players[unoMyIndex]; const card = me.hand[cardIdx];
       if (!card) return;
       if (!isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, unoState.rules)) return;
+      if (violatesNoSpecialFinish(card, me.hand.length, unoState.rules)) return;
+  
       if (isWildCard(card)) {
         openUnoColorPicker((chosenColor) => {
           me.hand.splice(cardIdx, 1); unoState.pendingDrawn = null;
@@ -351,6 +438,7 @@
       const myTurn = unoState.turn === unoMyIndex; if (!myTurn) return;
       if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
   
+      // Cumul
       if (unoState.pendingDraw > 0) {
         drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
         const count = unoState.pendingDraw; const type = unoState.pendingDrawType;
@@ -361,15 +449,38 @@
         return;
       }
       if (unoState.deck.length === 0) { unoState.message = "Pioche vide !"; renderUnoGame(); return; }
-      const card = unoState.deck.pop(); unoState.players[unoMyIndex].hand.push(card);
-      const idx = unoState.players[unoMyIndex].hand.length - 1; animateMyHandShake();
-      if (isCardPlayable(card, unoState.discardTop, unoState.currentColor, null, unoState.rules)) {
-        unoState.pendingDrawn = idx; unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
-        showUnoBanner("🧑 Tu pioches une carte");
+  
+      // Règle drawUntilPlayable / doubleDraw
+      const rules = unoState.rules || {};
+      let count = rules.doubleDraw ? 2 : 1;
+      let foundPlayableIdx = -1;
+      let attempts = 0;
+  
+      while (attempts < (rules.drawUntilPlayable ? 20 : 1)) {
+        for (let k = 0; k < count; k++) {
+          if (unoState.deck.length === 0) break;
+          const c = unoState.deck.pop();
+          unoState.players[unoMyIndex].hand.push(c);
+          const idx = unoState.players[unoMyIndex].hand.length - 1;
+          if (isCardPlayable(c, unoState.discardTop, unoState.currentColor, null, rules) &&
+              !violatesNoSpecialFinish(c, unoState.players[unoMyIndex].hand.length, rules)) {
+            if (foundPlayableIdx === -1) foundPlayableIdx = idx;
+          }
+        }
+        if (foundPlayableIdx !== -1 || !rules.drawUntilPlayable) break;
+        attempts++;
+      }
+      animateMyHandShake();
+  
+      if (foundPlayableIdx !== -1) {
+        unoState.pendingDrawn = foundPlayableIdx;
+        unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
+        showUnoBanner("🧑 Tu pioches");
       } else {
-        unoState.pendingDrawn = null; advanceTurn(unoState, 0);
-        unoState.message = "Carte non jouable : tour passé.";
-        showUnoBanner("🧑 Tu pioches (non jouable) → tour passé");
+        unoState.pendingDrawn = null;
+        advanceTurn(unoState, 0);
+        unoState.message = "Aucune carte jouable : tour passé.";
+        showUnoBanner("🧑 Tu pioches → tour passé");
       }
       unoSyncState(); renderUnoGame();
     }
@@ -391,18 +502,24 @@
       });
     });
   
-    /* BOT */
+    /* ==========================================
+       BOT
+    ========================================== */
     function isBotTurn(state) { return state.phase === "playing" && state.players[state.turn].isBot; }
     function scheduleUnoBotIfNeeded() {
       clearTimeout(unoBotTimer); if (!unoState || !isBotTurn(unoState)) return;
       if (window.supabaseClient && unoCurrentRoom && !unoIsHost) return;
       unoBotTimer = setTimeout(runUnoBotStep, 900);
     }
+  
     function runUnoBotStep() {
       if (!unoState || !isBotTurn(unoState)) return;
       const botIdx = unoState.turn; const bot = unoState.players[botIdx];
+      const rules = unoState.rules || {};
+  
+      // Cumul
       if (unoState.pendingDraw > 0) {
-        const playable = bot.hand.findIndex((c) => isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, unoState.rules));
+        const playable = bot.hand.findIndex((c) => isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, rules));
         if (playable !== -1) {
           const card = bot.hand[playable]; bot.hand.splice(playable, 1); unoState.discardTop = card;
           if (isWildCard(card)) { const colors = ["red", "yellow", "green", "blue"]; unoState.currentColor = colors[Math.floor(Math.random() * colors.length)]; }
@@ -416,7 +533,16 @@
         advanceTurn(unoState, type === "heavy" ? 1 : 0);
         showUnoBanner(`🤖 ${bot.name} pioche ${count} cartes`); unoSyncState(); renderUnoGame(); return;
       }
-      const playable = bot.hand.findIndex((c) => isCardPlayable(c, unoState.discardTop, unoState.currentColor, null, unoState.rules));
+  
+      // Cherche une carte jouable (respecte noSpecialFinish)
+      let playable = -1;
+      for (let i = 0; i < bot.hand.length; i++) {
+        const c = bot.hand[i];
+        if (!isCardPlayable(c, unoState.discardTop, unoState.currentColor, null, rules)) continue;
+        if (violatesNoSpecialFinish(c, bot.hand.length, rules)) continue;
+        playable = i; break;
+      }
+  
       if (playable !== -1) {
         const card = bot.hand[playable]; bot.hand.splice(playable, 1); unoState.discardTop = card;
         if (isWildCard(card)) { const colors = ["red", "yellow", "green", "blue"]; unoState.currentColor = colors[Math.floor(Math.random() * colors.length)]; }
@@ -425,10 +551,28 @@
         applyEffect(unoState, card, botIdx); onAfterPlayCheckUno(botIdx);
         showUnoBanner(`🤖 ${bot.name} a joué un ${cardLabel(card)}`); unoSyncState(); renderUnoGame(); return;
       }
+  
+      // Pioche
       if (unoState.deck.length === 0) { advanceTurn(unoState, 0); unoState.message = `${bot.name} passe (pioche vide)`; unoSyncState(); renderUnoGame(); return; }
-      const card = unoState.deck.pop(); bot.hand.push(card);
-      if (isCardPlayable(card, unoState.discardTop, unoState.currentColor, null, unoState.rules)) {
-        const idx = bot.hand.length - 1; const c2 = bot.hand[idx]; bot.hand.splice(idx, 1); unoState.discardTop = c2;
+      let count = rules.doubleDraw ? 2 : 1;
+      let foundIdx = -1;
+      let attempts = 0;
+      while (attempts < (rules.drawUntilPlayable ? 20 : 1)) {
+        for (let k = 0; k < count; k++) {
+          if (unoState.deck.length === 0) break;
+          const c = unoState.deck.pop(); bot.hand.push(c);
+          const idx = bot.hand.length - 1;
+          if (isCardPlayable(c, unoState.discardTop, unoState.currentColor, null, rules) &&
+              !violatesNoSpecialFinish(c, bot.hand.length, rules)) {
+            if (foundIdx === -1) foundIdx = idx;
+          }
+        }
+        if (foundIdx !== -1 || !rules.drawUntilPlayable) break;
+        attempts++;
+      }
+  
+      if (foundIdx !== -1) {
+        const c2 = bot.hand[foundIdx]; bot.hand.splice(foundIdx, 1); unoState.discardTop = c2;
         if (isWildCard(c2)) { const colors = ["red", "yellow", "green", "blue"]; unoState.currentColor = colors[Math.floor(Math.random() * colors.length)]; }
         else unoState.currentColor = c2.color;
         if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
@@ -441,7 +585,9 @@
       unoSyncState(); renderUnoGame();
     }
   
-    /* Z-UNO */
+    /* ==========================================
+       Z-UNO / CONTRE Z-UNO
+    ========================================== */
     function clearUnoSayTimers() { clearTimeout(unoSayTimer); unoCounterTimers.forEach((t) => clearTimeout(t)); unoCounterTimers = []; }
     function maybeShowSayUnoButton() {
       const btn = document.getElementById("btn-say-uno"); if (!btn || !unoState) return;
@@ -512,7 +658,9 @@
     }
     function onAfterPlayCheckUno(actorIdx) { const actor = unoState.players[actorIdx]; if (actor.hand.length === 1) triggerUnoSituation(actorIdx); }
   
-    /* FIN DE MANCHE */
+    /* ==========================================
+       FIN DE MANCHE / PARTIE
+    ========================================== */
     function renderUnoRoundOverlay() {
       const overlay = document.getElementById("uno-round-overlay");
       const title = document.getElementById("uno-overlay-title");
@@ -572,7 +720,9 @@
       updateUnoLobbyAvatar();
     }
   
-    /* MULTI */
+    /* ==========================================
+       MULTI
+    ========================================== */
     function unoGenCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = "";
       for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
