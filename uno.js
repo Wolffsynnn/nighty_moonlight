@@ -160,36 +160,42 @@
     }
   
     function styleUnoCardEl(el, card, clickable) {
-      el.style.width = "58px";
-      el.style.height = "86px";
-      el.style.flexShrink = "0";
-      el.style.display = "flex";
-      el.style.alignItems = "center";
-      el.style.justifyContent = "center";
-      el.style.borderRadius = "8px";
-      el.style.border = "3px solid #fff";
-      el.style.fontWeight = "900";
-      el.style.fontSize = "1.4rem";
-      el.style.color = "#fff";
-      el.style.textShadow = "0 1px 2px rgba(0,0,0,0.25)";
-      el.style.boxSizing = "border-box";
-  
-      if (isWildCard(card)) {
-        el.style.background = "linear-gradient(135deg,#f56565 0%,#ecc94b 33%,#68d391 66%,#63b3ed 100%)";
-      } else {
-        el.style.background = colorHex(card.color);
+        el.style.width = "58px";
+        el.style.height = "86px";
+        el.style.flexShrink = "0";
+        el.style.display = "flex";
+        el.style.alignItems = "center";
+        el.style.justifyContent = "center";
+        el.style.borderRadius = "8px";
+        el.style.border = "3px solid #fff";
+        el.style.fontWeight = "900";
+        el.style.fontSize = "1.4rem";
+        el.style.color = "#fff";
+        el.style.textShadow = "0 1px 2px rgba(0,0,0,0.3)";
+        el.style.boxSizing = "border-box";
+    
+        if (isWildCard(card)) {
+          el.style.background = "linear-gradient(135deg,#f56565 0%,#ecc94b 33%,#68d391 66%,#63b3ed 100%)";
+        } else {
+          el.style.background = colorHex(card.color);
+        }
+    
+        if (clickable) {
+          // Jouable : halo vert + surélevée
+          el.style.boxShadow = "0 0 0 3px rgba(52,211,153,0.65), 0 5px 12px rgba(0,0,0,0.2)";
+          el.style.cursor = "pointer";
+          el.style.transform = "translateY(-3px)";
+          el.style.opacity = "1";
+          el.style.filter = "none";
+        } else {
+          // Non jouable : couleur intacte, juste grisée visuellement
+          el.style.boxShadow = "0 4px 10px rgba(0,0,0,0.18)";
+          el.style.cursor = "default";
+          el.style.transform = "translateY(0)";
+          el.style.opacity = "1";
+          el.style.filter = "grayscale(0.65) brightness(0.85)";
+        }
       }
-      el.style.boxShadow = clickable
-        ? "0 0 0 3px rgba(52,211,153,0.65), 0 5px 12px rgba(0,0,0,0.2)"
-        : "0 4px 10px rgba(0,0,0,0.18)";
-      if (clickable) {
-        el.style.cursor = "pointer";
-        el.style.transform = "translateY(-3px)";
-        el.style.opacity = "1";
-      } else {
-        el.style.opacity = "0.6";
-      }
-    }
   
     function renderUnoOpponents() {
       const zone = document.getElementById("uno-opponents-zone");
@@ -493,44 +499,45 @@
     }
   
     function onUnoDrawCard() {
-      if (!unoState || unoState.phase !== "playing") return;
-      const myTurn = unoState.turn === unoMyIndex;
-      if (!myTurn) return;
-      if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
-  
-      if (unoState.pendingDraw > 0) {
-        drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
-        const type = unoState.pendingDrawType;
-        unoState.pendingDraw = 0;
-        unoState.pendingDrawType = null;
-        advanceTurn(unoState, type === "heavy" ? 1 : 0);
-        unoState.message = `Tu as pioché ${type === "heavy" ? "et passé ton tour" : ""}.`;
-        unoSyncState();
-        renderUnoGame();
-        return;
-      }
-  
-      let foundPlayableIdx = -1;
-      let attempts = 0;
-      while (foundPlayableIdx === -1 && unoState.deck.length > 0 && attempts < 20) {
+        if (!unoState || unoState.phase !== "playing") return;
+        const myTurn = unoState.turn === unoMyIndex;
+        if (!myTurn) return;
+        if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
+    
+        // Cumul en cours (+2/+4/+5)
+        if (unoState.pendingDraw > 0) {
+          drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
+          const type = unoState.pendingDrawType;
+          unoState.pendingDraw = 0;
+          unoState.pendingDrawType = null;
+          advanceTurn(unoState, type === "heavy" ? 1 : 0);
+          unoState.message = `Tu as pioché ${type === "heavy" ? "et passé ton tour" : ""}.`;
+          unoSyncState();
+          renderUnoGame();
+          return;
+        }
+    
+        // Pioche normale : UNE SEULE carte (règle A obligatoire)
+        if (unoState.deck.length === 0) {
+          unoState.message = "Pioche vide !";
+          renderUnoGame();
+          return;
+        }
         const card = unoState.deck.pop();
         unoState.players[unoMyIndex].hand.push(card);
         const idx = unoState.players[unoMyIndex].hand.length - 1;
-        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) foundPlayableIdx = idx;
-        attempts++;
+    
+        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) {
+          unoState.pendingDrawn = idx;
+          unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
+        } else {
+          unoState.pendingDrawn = null;
+          advanceTurn(unoState, 0);
+          unoState.message = "Carte non jouable : tour passé.";
+        }
+        unoSyncState();
+        renderUnoGame();
       }
-  
-      if (foundPlayableIdx !== -1) {
-        unoState.pendingDrawn = foundPlayableIdx;
-        unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
-      } else {
-        unoState.pendingDrawn = null;
-        advanceTurn(unoState, 0);
-        unoState.message = "Aucune carte jouable : tour passé.";
-      }
-      unoSyncState();
-      renderUnoGame();
-    }
   
     function onUnoPassClick() {
       if (!unoState || unoState.phase !== "playing") return;
