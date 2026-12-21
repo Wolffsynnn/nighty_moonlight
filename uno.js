@@ -1,9 +1,8 @@
 /* ==========================================
-   Z-UNO — Version complète
+   Z-UNO — Version complète & autonome
    Règles + Bot + Z-Uno + Multi Supabase
 ========================================== */
 (function () {
-    // ----- Constantes -----
     const UNO_COLORS = ["red", "yellow", "green", "blue"];
     const UNO_COLOR_HEX = {
       red:    "#f56565",
@@ -134,7 +133,6 @@
     let unoPendingCounter = null;
     let unoColorCallback = null;
   
-    // Multi
     let unoRoomChannel = null;
     let unoCurrentRoom = null;
     let unoIsHost = false;
@@ -161,23 +159,36 @@
       return "?";
     }
   
-    function buildUnoCardEl(card, options = {}) {
-      const el = document.createElement("div");
-      el.className = "uno-card";
-      if (options.back) {
-        el.classList.add("back");
-        if (options.extraClasses) options.extraClasses.forEach((c) => el.classList.add(c));
-        return el;
-      }
+    function styleUnoCardEl(el, card, clickable) {
+      el.style.width = "58px";
+      el.style.height = "86px";
+      el.style.flexShrink = "0";
+      el.style.display = "flex";
+      el.style.alignItems = "center";
+      el.style.justifyContent = "center";
+      el.style.borderRadius = "8px";
+      el.style.border = "3px solid #fff";
+      el.style.fontWeight = "900";
+      el.style.fontSize = "1.4rem";
+      el.style.color = "#fff";
+      el.style.textShadow = "0 1px 2px rgba(0,0,0,0.25)";
+      el.style.boxSizing = "border-box";
+  
       if (isWildCard(card)) {
-        el.style.background = "linear-gradient(135deg, #f56565 0%, #ecc94b 33%, #68d391 66%, #63b3ed 100%)";
+        el.style.background = "linear-gradient(135deg,#f56565 0%,#ecc94b 33%,#68d391 66%,#63b3ed 100%)";
       } else {
         el.style.background = colorHex(card.color);
       }
-      el.textContent = cardLabel(card);
-      if (options.extraClasses) options.extraClasses.forEach((c) => el.classList.add(c));
-      if (options.clickable && options.onClick) el.addEventListener("click", options.onClick);
-      return el;
+      el.style.boxShadow = clickable
+        ? "0 0 0 3px rgba(52,211,153,0.65), 0 5px 12px rgba(0,0,0,0.2)"
+        : "0 4px 10px rgba(0,0,0,0.18)";
+      if (clickable) {
+        el.style.cursor = "pointer";
+        el.style.transform = "translateY(-3px)";
+        el.style.opacity = "1";
+      } else {
+        el.style.opacity = "0.6";
+      }
     }
   
     function renderUnoOpponents() {
@@ -198,28 +209,36 @@
     }
   
     function renderUnoHand() {
-        const handEl = document.getElementById("uno-my-hand");
-        if (!handEl || !unoState) return;
-        handEl.innerHTML = "";
-        const me = unoState.players[unoMyIndex];
-        const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
-    
-        me.hand.forEach((card, cardIdx) => {
-          const canPlay = myTurn &&
-            isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
-          const isJustDrawn = unoState.pendingDrawn === cardIdx;
-          const el = buildUnoCardEl(card, {
-            extraClasses: [
-              "uno-hand-card",
-              canPlay ? "playable" : "disabled",
-              isJustDrawn ? "just-drawn" : "",
-            ],
-            clickable: canPlay,
-            onClick: () => onUnoPlayCard(cardIdx),
-          });
-          handEl.appendChild(el);
-        });
-      }
+      const handEl = document.getElementById("uno-my-hand");
+      if (!handEl || !unoState) return;
+      handEl.innerHTML = "";
+      handEl.style.display = "flex";
+      handEl.style.flexWrap = "nowrap";
+      handEl.style.overflowX = "auto";
+      handEl.style.gap = "8px";
+      handEl.style.justifyContent = "center";
+      handEl.style.alignItems = "center";
+      handEl.style.minHeight = "100px";
+      handEl.style.padding = "8px 4px";
+      handEl.style.width = "100%";
+  
+      const me = unoState.players[unoMyIndex];
+      const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
+  
+      me.hand.forEach((card, cardIdx) => {
+        const canPlay = myTurn &&
+          isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
+  
+        const el = document.createElement("div");
+        el.className = "uno-card uno-hand-card";
+        el.textContent = cardLabel(card);
+        styleUnoCardEl(el, card, canPlay);
+        if (canPlay) {
+          el.addEventListener("click", () => onUnoPlayCard(cardIdx));
+        }
+        handEl.appendChild(el);
+      });
+    }
   
     function renderUnoCenter() {
       const deckEl = document.getElementById("uno-deck");
@@ -227,26 +246,49 @@
       const dirEl = document.getElementById("uno-direction");
       if (!deckEl || !discardEl || !unoState) return;
   
+      // Pioche
+      deckEl.innerHTML = "";
       deckEl.className = "uno-card uno-deck-card back";
-      deckEl.textContent = "";
-      const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
-      const canDraw = myTurn && (unoState.pendingDrawn === null || unoState.pendingDrawn === false);
-      if (canDraw) {
-        deckEl.classList.add("clickable");
-        deckEl.onclick = () => onUnoDrawCard();
-      } else {
-        deckEl.classList.add("disabled");
-        deckEl.onclick = null;
-      }
+      deckEl.style.width = "58px";
+      deckEl.style.height = "86px";
+      deckEl.style.borderRadius = "8px";
+      deckEl.style.border = "3px solid #fff";
+      deckEl.style.background = "#2d3748";
+      deckEl.style.display = "flex";
+      deckEl.style.alignItems = "center";
+      deckEl.style.justifyContent = "center";
+      deckEl.style.color = "#fff";
+      deckEl.style.fontSize = "1.7rem";
+      deckEl.style.fontWeight = "900";
+      deckEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+      deckEl.textContent = "Z";
+      deckEl.style.cursor = "pointer";
+      deckEl.onclick = () => onUnoDrawCard();
   
+      // Défausse
+      discardEl.innerHTML = "";
       discardEl.className = "uno-card uno-discard-card";
+      discardEl.style.width = "58px";
+      discardEl.style.height = "86px";
+      discardEl.style.borderRadius = "8px";
+      discardEl.style.border = "3px solid #fff";
+      discardEl.style.display = "flex";
+      discardEl.style.alignItems = "center";
+      discardEl.style.justifyContent = "center";
+      discardEl.style.color = "#fff";
+      discardEl.style.fontSize = "1.5rem";
+      discardEl.style.fontWeight = "900";
+      discardEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+  
       if (unoState.discardTop) {
-        discardEl.style.background = colorHex(unoState.currentColor);
         if (isWildCard(unoState.discardTop)) {
-          discardEl.style.background = "linear-gradient(135deg, #f56565 0%, #ecc94b 33%, #68d391 66%, #63b3ed 100%)";
+          discardEl.style.background = "linear-gradient(135deg,#f56565 0%,#ecc94b 33%,#68d391 66%,#63b3ed 100%)";
+        } else {
+          discardEl.style.background = colorHex(unoState.currentColor);
         }
         discardEl.textContent = cardLabel(unoState.discardTop);
       } else {
+        discardEl.style.background = "rgba(255,255,255,0.4)";
         discardEl.textContent = "";
       }
   
@@ -289,25 +331,23 @@
     }
   
     function renderUnoGame() {
-        if (!unoState) return;
-        const myNameEl = document.getElementById("uno-my-name");
-        const myScoreEl = document.getElementById("uno-my-score");
-        const msgEl = document.getElementById("uno-message");
-        const instrEl = document.getElementById("uno-instructions");
-    
-        if (myNameEl) myNameEl.textContent = unoState.players[unoMyIndex].name + " (Toi)";
-        if (myScoreEl) myScoreEl.textContent = `${unoState.players[unoMyIndex].score} pts`;
-        if (msgEl) msgEl.textContent = unoState.message || "À toi de jouer !";
-        if (instrEl) instrEl.textContent = unoState.message || "Choisis une carte ou pioche.";
-    
-        renderUnoOpponents();
-        renderUnoHand();
-        renderUnoCenter();
-        renderUnoStatus();
-        renderUnoRoundOverlay();
-        maybeShowSayUnoButton();
-        scheduleUnoBotIfNeeded();
-      }
+      if (!unoState) return;
+      const myNameEl = document.getElementById("uno-my-name");
+      const myScoreEl = document.getElementById("uno-my-score");
+      const msgEl = document.getElementById("uno-message");
+  
+      if (myNameEl) myNameEl.textContent = unoState.players[unoMyIndex].name + " (Toi)";
+      if (myScoreEl) myScoreEl.textContent = `${unoState.players[unoMyIndex].score} pts`;
+      if (msgEl) msgEl.textContent = unoState.message || "À toi de jouer !";
+  
+      renderUnoOpponents();
+      renderUnoHand();
+      renderUnoCenter();
+      renderUnoStatus();
+      renderUnoRoundOverlay();
+      maybeShowSayUnoButton();
+      scheduleUnoBotIfNeeded();
+    }
   
     /* ==========================================
        LOGIQUE DE JEU
@@ -458,7 +498,6 @@
       if (!myTurn) return;
       if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
   
-      // Cumul en cours
       if (unoState.pendingDraw > 0) {
         drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
         const type = unoState.pendingDrawType;
@@ -471,7 +510,6 @@
         return;
       }
   
-      // Pioche normale : pioche jusqu'à trouver une carte jouable
       let foundPlayableIdx = -1;
       let attempts = 0;
       while (foundPlayableIdx === -1 && unoState.deck.length > 0 && attempts < 20) {
@@ -540,7 +578,7 @@
       clearTimeout(unoBotTimer);
       if (!unoState) return;
       if (!isBotTurn(unoState)) return;
-      if (window.supabaseClient && unoCurrentRoom && !unoIsHost) return; // seul l'hôte fait jouer les bots
+      if (window.supabaseClient && unoCurrentRoom && !unoIsHost) return;
       unoBotTimer = setTimeout(runUnoBotStep, 900);
     }
   
@@ -846,7 +884,7 @@
     }
   
     /* ==========================================
-       MULTI-JOUEURS (Supabase + Lobby)
+       MULTI-JOUEURS
     ========================================== */
   
     function unoGenCode() {
@@ -1021,7 +1059,6 @@
         .from("rooms").update({ uno_state: initialState, status: "playing" }).eq("id", unoCurrentRoom.id);
       if (error) { showToast("Erreur lancement : " + error.message); return; }
   
-      // On stocke myIndex côté client uniquement (pas en base)
       enterUnoGameScreen(initialState);
     };
   
@@ -1090,7 +1127,7 @@
     }
   
     /* ==========================================
-       POINT D'ENTRÉE TEST (solo vs bot)
+       TEST SOLO
     ========================================== */
   
     window.startUnoTest = function () {
@@ -1161,10 +1198,6 @@
         });
       });
     });
-  
-    /* ==========================================
-       EXPOSITION GLOBALE
-    ========================================== */
   
     window.UnoLobby = {
       createRoom: unoCreateRoom,

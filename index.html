@@ -23,46 +23,25 @@
     </div>
   </section>
 
-    <!-- ============ 2. ÉCRAN COMPTE (CONNEXION / INSCRIPTION) ============ -->
-    <section id="pseudo-screen" class="screen pseudo-screen hidden">
-        <div class="pseudo-content">
-          <h1 class="pseudo-title">ZERA</h1>
-          <p class="pseudo-subtitle">simple games with no registration required</p>
-    
-          <div class="auth-tabs" id="auth-tabs">
-            <button type="button" class="auth-tab active" data-tab="login">Connexion</button>
-            <button type="button" class="auth-tab" data-tab="signup">Inscription</button>
-          </div>
-    
-          <input
-            id="pseudo-input"
-            class="pseudo-input"
-            type="text"
-            maxlength="16"
-            placeholder="Ton pseudo..."
-            autocomplete="username"
-          />
-          <input
-            id="password-input"
-            class="pseudo-input"
-            type="password"
-            maxlength="32"
-            placeholder="Mot de passe (4 caractères min.)"
-            autocomplete="current-password"
-          />
-          <input
-            id="password-confirm-input"
-            class="pseudo-input hidden"
-            type="password"
-            maxlength="32"
-            placeholder="Confirmer le mot de passe"
-            autocomplete="new-password"
-          />
-          <div id="pseudo-error" class="pseudo-error">Erreur</div>
-    
-          <button id="btn-play" class="btn-pill" type="button">Se connecter</button>
-        </div>
-      </section>
+  <!-- ============ 2. ÉCRAN COMPTE (CONNEXION / INSCRIPTION) ============ -->
+  <section id="pseudo-screen" class="screen pseudo-screen hidden">
+    <div class="pseudo-content">
+      <h1 class="pseudo-title">ZERA</h1>
+      <p class="pseudo-subtitle">simple games with no registration required</p>
+
+      <div class="auth-tabs" id="auth-tabs">
+        <button type="button" class="auth-tab active" data-tab="login">Connexion</button>
+        <button type="button" class="auth-tab" data-tab="signup">Inscription</button>
+      </div>
+
+      <input id="pseudo-input" class="pseudo-input" type="text" maxlength="16" placeholder="Ton pseudo..." autocomplete="username" />
+      <input id="password-input" class="pseudo-input" type="password" maxlength="32" placeholder="Mot de passe (4 caractères min.)" autocomplete="current-password" />
+      <input id="password-confirm-input" class="pseudo-input hidden" type="password" maxlength="32" placeholder="Confirmer le mot de passe" autocomplete="new-password" />
+      <div id="pseudo-error" class="pseudo-error">Erreur</div>
+
+      <button id="btn-play" class="btn-pill" type="button">Se connecter</button>
+    </div>
+  </section>
 
   <!-- ============ 3. ÉCRAN SÉLECTION DE JEU ============ -->
   <section id="select-screen" class="screen select-screen hidden">
@@ -72,7 +51,6 @@
     </div>
 
     <div id="carousel-stage" class="carousel-stage">
-      <!-- Z-Uno -->
       <div class="carousel-card" data-index="0" data-game="uno">
         <div class="preview-area preview-uno">
           <div class="mini-uno u1"></div>
@@ -83,7 +61,6 @@
         <div class="card-game-desc">Le classique des cartes colorées</div>
       </div>
 
-      <!-- Z-Skyjo -->
       <div class="carousel-card" data-index="1" data-game="skyjo">
         <div class="preview-area preview-skyjo">
           <div class="mini-skyjo-card sk-purple">-1</div>
@@ -97,7 +74,6 @@
         <div class="card-game-desc">Défausse tes cartes, fais les plus bas scores</div>
       </div>
 
-      <!-- Coming Soon -->
       <div class="carousel-card" data-index="2" data-game="soon">
         <div class="preview-area preview-soon">
           <div class="locked-card l1"></div>
@@ -119,7 +95,7 @@
     </div>
   </section>
 
-  <!-- ============ 4. LOBBY Z-SKYJO ============ -->
+  <!-- ============ 4a. LOBBY Z-SKYJO ============ -->
   <section id="skyjo-lobby-screen" class="screen lobby-screen hidden">
     <div id="skyjo-cards-bg" class="skyjo-cards-bg" aria-hidden="true"></div>
 
@@ -137,13 +113,13 @@
     </header>
 
     <main class="lobby-center">
-        <div class="buddy-wrapper">
-          <div class="buddy-sway">
-            <div id="lobby-avatar" class="buddy-svg"></div>
-          </div>
-          <div class="buddy-shadow"></div>
+      <div class="buddy-wrapper">
+        <div class="buddy-sway">
+          <div id="lobby-avatar" class="buddy-svg"></div>
         </div>
-      </main>
+        <div class="buddy-shadow"></div>
+      </div>
+    </main>
 
     <nav class="lobby-dock" aria-label="Actions Z-Skyjo">
       <button class="dock-btn" type="button" data-action="create">
@@ -191,22 +167,22 @@
   </section>
 
   <!-- ============ 4b. LOBBY Z-UNO ============ -->
-<section id="uno-lobby-screen" class="screen lobby-screen hidden">
+  <section id="uno-lobby-screen" class="screen lobby-screen hidden">
     <div id="uno-cards-bg" class="skyjo-cards-bg" aria-hidden="true"></div>
-  
+
     <button id="btn-back-uno-lobby" class="back-btn" type="button" aria-label="Retour">
       <svg viewBox="0 0 40 40" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
         <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
       </svg>
     </button>
-  
+
     <header class="lobby-header">
       <div class="lobby-brand">ZERA</div>
       <h2 class="lobby-game-title">Z-Uno</h2>
       <p class="lobby-game-desc">Le classique des cartes colorées, version ZERA.</p>
     </header>
-  
+
     <main class="lobby-center">
       <div class="buddy-wrapper">
         <div class="buddy-sway">
@@ -215,7 +191,7 @@
         <div class="buddy-shadow"></div>
       </div>
     </main>
-  
+
     <nav class="lobby-dock" aria-label="Actions Z-Uno">
       <button class="dock-btn" type="button" data-uno-action="create">
         <span class="dock-icon">
@@ -227,7 +203,7 @@
         </span>
         <span class="dock-label">Créer une partie</span>
       </button>
-  
+
       <button class="dock-btn" type="button" data-uno-action="join">
         <span class="dock-icon">
           <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -240,41 +216,8 @@
       </button>
     </nav>
   </section>
-  
-  <!-- ============ 5b. SALLE D'ATTENTE Z-UNO ============ -->
-  <section id="uno-waiting-screen" class="screen waiting-screen hidden">
-    <div class="waiting-top">
-      <button id="btn-leave-uno-room" class="back-btn" type="button" aria-label="Quitter la salle">
-        <svg viewBox="0 0 40 40" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
-          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
-        </svg>
-      </button>
-  
-      <div class="waiting-room-info">
-        <div class="waiting-room-title-row">
-          <h2 id="uno-waiting-room-name" class="waiting-room-name">Salon</h2>
-          <span id="uno-waiting-room-type" class="type-badge">Fun</span>
-        </div>
-        <div id="uno-waiting-code-row" class="waiting-code-row">
-          <span class="waiting-code-label">Code :</span>
-          <span id="uno-waiting-room-code" class="waiting-code">UNO-0000</span>
-          <button id="btn-uno-copy-code" class="copy-btn" type="button">Copier</button>
-        </div>
-      </div>
-    </div>
-  
-    <div id="uno-waiting-slots" class="waiting-slots"></div>
-  
-    <div class="waiting-bottom">
-      <button id="btn-uno-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
-      <div id="uno-waiting-host-note" class="waiting-host-note hidden">
-        En attente du lancement par l'hôte...
-      </div>
-    </div>
-  </section>
 
-  <!-- ============ 5. SALLE D'ATTENTE ============ -->
+  <!-- ============ 5a. SALLE D'ATTENTE SKYJO ============ -->
   <section id="waiting-room-screen" class="screen waiting-screen hidden">
     <div class="waiting-top">
       <button id="btn-leave-room" class="back-btn" type="button" aria-label="Quitter la salle">
@@ -307,7 +250,40 @@
     </div>
   </section>
 
-  <!-- ============ MODALE CRÉER UNE PARTIE ============ -->
+  <!-- ============ 5b. SALLE D'ATTENTE Z-UNO ============ -->
+  <section id="uno-waiting-screen" class="screen waiting-screen hidden">
+    <div class="waiting-top">
+      <button id="btn-leave-uno-room" class="back-btn" type="button" aria-label="Quitter la salle">
+        <svg viewBox="0 0 40 40" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
+
+      <div class="waiting-room-info">
+        <div class="waiting-room-title-row">
+          <h2 id="uno-waiting-room-name" class="waiting-room-name">Salon</h2>
+          <span id="uno-waiting-room-type" class="type-badge">Fun</span>
+        </div>
+        <div id="uno-waiting-code-row" class="waiting-code-row">
+          <span class="waiting-code-label">Code :</span>
+          <span id="uno-waiting-room-code" class="waiting-code">UNO-0000</span>
+          <button id="btn-uno-copy-code" class="copy-btn" type="button">Copier</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="uno-waiting-slots" class="waiting-slots"></div>
+
+    <div class="waiting-bottom">
+      <button id="btn-uno-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
+      <div id="uno-waiting-host-note" class="waiting-host-note hidden">
+        En attente du lancement par l'hôte...
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODALES PARTAGÉES ============ -->
   <div id="modal-create" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close" data-close-modal="modal-create" type="button" aria-label="Fermer">✕</button>
@@ -359,7 +335,6 @@
     </div>
   </div>
 
-  <!-- ============ MODALE REJOINDRE UNE PARTIE ============ -->
   <div id="modal-join" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-wide">
       <button class="modal-close" data-close-modal="modal-join" type="button" aria-label="Fermer">✕</button>
@@ -374,7 +349,6 @@
     </div>
   </div>
 
-  <!-- ============ SOUS-POPUP CODE PRIVÉ ============ -->
   <div id="modal-private-code" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-small">
       <h3 class="modal-title">Code de la salle</h3>
@@ -388,35 +362,35 @@
     </div>
   </div>
 
-    <!-- ============ 6. ÉCRAN PROFIL & PERSONNALISATION ============ -->
-    <section id="profile-screen" class="screen profile-screen hidden">
-        <div class="profile-top">
-          <button id="btn-back-profile" class="back-btn" type="button" aria-label="Retour">
-            <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
-              <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
-            </svg>
-          </button>
-          <div class="profile-user-info">
-            <span id="profile-pseudo" class="profile-pseudo">Joueur</span>
-            <span class="profile-coins">🪙 <span id="profile-coins-val">50</span></span>
-          </div>
-        </div>
-    
-        <main class="profile-center">
-          <div class="profile-avatar-wrapper">
-            <div id="profile-avatar-preview" class="profile-avatar-preview"></div>
-            <div class="buddy-shadow"></div>
-          </div>
-        </main>
-    
-        <div id="profile-drawer" class="profile-drawer">
-          <div class="drawer-handle"></div>
-          <div id="drawer-content" class="drawer-content"></div>
-        </div>
-      </section>
+  <!-- ============ 6. ÉCRAN PROFIL ============ -->
+  <section id="profile-screen" class="screen profile-screen hidden">
+    <div class="profile-top">
+      <button id="btn-back-profile" class="back-btn" type="button" aria-label="Retour">
+        <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
+      <div class="profile-user-info">
+        <span id="profile-pseudo" class="profile-pseudo">Joueur</span>
+        <span class="profile-coins">🪙 <span id="profile-coins-val">50</span></span>
+      </div>
+    </div>
 
-          <!-- ============ 7. PLATEAU DE JEU Z-SKYJO ============ -->
+    <main class="profile-center">
+      <div class="profile-avatar-wrapper">
+        <div id="profile-avatar-preview" class="profile-avatar-preview"></div>
+        <div class="buddy-shadow"></div>
+      </div>
+    </main>
+
+    <div id="profile-drawer" class="profile-drawer">
+      <div class="drawer-handle"></div>
+      <div id="drawer-content" class="drawer-content"></div>
+    </div>
+  </section>
+
+  <!-- ============ 7. PLATEAU Z-SKYJO ============ -->
   <section id="game-screen" class="screen game-screen hidden">
     <div class="game-topbar">
       <button id="btn-leave-game" class="back-btn" type="button" aria-label="Quitter la partie">
@@ -432,7 +406,6 @@
     </div>
 
     <div class="game-table">
-      <!-- Adversaire (haut) -->
       <div id="game-opponent-zone" class="game-player-zone opponent-zone">
         <div class="zone-header">
           <span id="opponent-name" class="zone-name">Adversaire</span>
@@ -442,7 +415,6 @@
         <div id="opponent-grid" class="skyjo-grid small-grid"></div>
       </div>
 
-      <!-- Centre : Pioche + Défausse -->
       <div class="game-center-zone">
         <div class="center-pile">
           <div class="pile-label">Pioche</div>
@@ -460,12 +432,8 @@
         </div>
       </div>
 
-      <!-- Instructions écrites -->
-      <div id="game-instructions" class="game-instructions">
-        Prépare-toi...
-      </div>
+      <div id="game-instructions" class="game-instructions">Prépare-toi...</div>
 
-      <!-- Toi (bas) -->
       <div id="game-player-zone" class="game-player-zone my-zone">
         <div class="zone-header">
           <span id="my-game-name" class="zone-name">Toi</span>
@@ -476,7 +444,6 @@
       </div>
     </div>
 
-    <!-- Overlay fin de manche / fin de partie -->
     <div id="game-round-overlay" class="modal-overlay hidden">
       <div class="modal-card modal-card-small">
         <h3 id="round-overlay-title" class="modal-title">Fin de la manche</h3>
@@ -485,7 +452,6 @@
       </div>
     </div>
 
-    <!-- Modale Règles -->
     <div id="game-rules-modal" class="modal-overlay modal-overlay-top hidden">
       <div class="modal-card">
         <button class="modal-close" id="btn-close-rules" type="button">✕</button>
@@ -503,8 +469,8 @@
     </div>
   </section>
 
-<!-- ============ 8. PLATEAU DE JEU Z-UNO ============ -->
-<section id="uno-screen" class="screen uno-screen hidden">
+  <!-- ============ 8. PLATEAU Z-UNO ============ -->
+  <section id="uno-screen" class="screen uno-screen hidden">
     <div class="uno-topbar">
       <button id="btn-leave-uno" class="back-btn" type="button" aria-label="Quitter la partie">
         <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
@@ -517,34 +483,30 @@
       </div>
       <button id="btn-uno-rules" class="rules-btn" type="button">📖 Règles</button>
     </div>
-  
+
     <div class="uno-table">
-      <!-- Adversaires (haut) -->
       <div id="uno-opponents-zone" class="uno-opponents-zone"></div>
-  
-          <!-- Centre : Pioche + Défausse + Sens -->
-    <div class="uno-center-zone">
+
+      <div class="uno-center-zone">
         <div class="uno-center-pile">
           <div class="pile-label">Pioche</div>
           <div id="uno-deck" class="uno-card uno-deck-card" title="Piocher"></div>
         </div>
-  
+
         <div class="uno-direction-indicator" id="uno-direction">
           <span class="dir-arrow">↻</span>
         </div>
-  
+
         <div class="uno-center-pile">
           <div class="pile-label">Défausse</div>
           <div id="uno-discard" class="uno-card uno-discard-card"></div>
         </div>
-  
+
         <button id="btn-uno-pass" class="btn-secondary hidden" type="button">Passer</button>
       </div>
-  
-      <!-- Bandeau d'instructions -->
+
       <div id="uno-instructions" class="uno-instructions">Prépare-toi...</div>
-  
-      <!-- Ma main (bas) -->
+
       <div id="uno-player-zone" class="uno-player-zone">
         <div class="zone-header">
           <span id="uno-my-name" class="zone-name">Toi</span>
@@ -554,11 +516,9 @@
         <div id="uno-my-hand" class="uno-my-hand"></div>
       </div>
     </div>
-  
-    <!-- Bouton Z-Uno (apparaît quand il reste 1 carte) -->
+
     <button id="btn-say-uno" class="uno-say-btn hidden" type="button">Z-Uno !</button>
-  
-    <!-- Overlay choix de couleur (Joker / +4) -->
+
     <div id="uno-color-overlay" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
       <div class="modal-card modal-card-small">
         <h3 class="modal-title">Choisis une couleur</h3>
@@ -570,8 +530,7 @@
         </div>
       </div>
     </div>
-  
-    <!-- Overlay fin de manche / fin de partie -->
+
     <div id="uno-round-overlay" class="modal-overlay hidden">
       <div class="modal-card modal-card-small">
         <h3 id="uno-overlay-title" class="modal-title">Fin de la manche</h3>
@@ -579,8 +538,7 @@
         <button id="btn-uno-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
       </div>
     </div>
-  
-    <!-- Modale Règles -->
+
     <div id="uno-rules-modal" class="modal-overlay modal-overlay-top hidden">
       <div class="modal-card">
         <button class="modal-close" id="btn-close-uno-rules" type="button">✕</button>
@@ -602,7 +560,7 @@
 
   <div id="toast" class="toast"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="avatar.js"></script>
   <script src="script.js"></script>
   <script src="game.js"></script>
