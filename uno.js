@@ -253,65 +253,79 @@
     }
   
     function renderUnoCenter() {
-      const deckEl = document.getElementById("uno-deck");
-      const discardEl = document.getElementById("uno-discard");
-      const dirEl = document.getElementById("uno-direction");
-      if (!deckEl || !discardEl || !unoState) return;
-  
-      // Pioche
-      deckEl.innerHTML = "";
-      deckEl.className = "uno-card uno-deck-card back";
-      deckEl.style.width = "58px";
-      deckEl.style.height = "86px";
-      deckEl.style.borderRadius = "8px";
-      deckEl.style.border = "3px solid #fff";
-      deckEl.style.background = "#2d3748";
-      deckEl.style.display = "flex";
-      deckEl.style.alignItems = "center";
-      deckEl.style.justifyContent = "center";
-      deckEl.style.color = "#fff";
-      deckEl.style.fontSize = "1.7rem";
-      deckEl.style.fontWeight = "900";
-      deckEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
-      deckEl.textContent = "Z";
-      deckEl.style.cursor = "pointer";
-      deckEl.onclick = () => onUnoDrawCard();
-  
-      // Défausse
-      discardEl.innerHTML = "";
-      discardEl.className = "uno-card uno-discard-card";
-      discardEl.style.width = "58px";
-      discardEl.style.height = "86px";
-      discardEl.style.borderRadius = "8px";
-      discardEl.style.border = "3px solid #fff";
-      discardEl.style.display = "flex";
-      discardEl.style.alignItems = "center";
-      discardEl.style.justifyContent = "center";
-      discardEl.style.color = "#fff";
-      discardEl.style.fontSize = "1.5rem";
-      discardEl.style.fontWeight = "900";
-      discardEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
-  
-      if (unoState.discardTop) {
-        if (isWildCard(unoState.discardTop)) {
-          discardEl.style.background = "linear-gradient(135deg,#f56565 0%,#ecc94b 33%,#68d391 66%,#63b3ed 100%)";
+        const deckEl = document.getElementById("uno-deck");
+        const discardEl = document.getElementById("uno-discard");
+        const dirEl = document.getElementById("uno-direction");
+        if (!deckEl || !discardEl || !unoState) return;
+    
+        // Pioche
+        deckEl.innerHTML = "";
+        deckEl.className = "uno-card uno-deck-card back";
+        deckEl.style.width = "58px";
+        deckEl.style.height = "86px";
+        deckEl.style.borderRadius = "8px";
+        deckEl.style.border = "3px solid #fff";
+        deckEl.style.background = "#2d3748";
+        deckEl.style.display = "flex";
+        deckEl.style.alignItems = "center";
+        deckEl.style.justifyContent = "center";
+        deckEl.style.color = "#fff";
+        deckEl.style.fontSize = "1.7rem";
+        deckEl.style.fontWeight = "900";
+        deckEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+        deckEl.textContent = "Z";
+        deckEl.style.cursor = "pointer";
+        deckEl.onclick = () => onUnoDrawCard();
+    
+        // Défausse
+        discardEl.innerHTML = "";
+        discardEl.className = "uno-card uno-discard-card";
+        discardEl.style.width = "58px";
+        discardEl.style.height = "86px";
+        discardEl.style.borderRadius = "8px";
+        discardEl.style.border = "3px solid #fff";
+        discardEl.style.display = "flex";
+        discardEl.style.alignItems = "center";
+        discardEl.style.justifyContent = "center";
+        discardEl.style.color = "#fff";
+        discardEl.style.fontSize = "1.5rem";
+        discardEl.style.fontWeight = "900";
+        discardEl.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+        discardEl.style.background = "transparent";
+    
+        if (unoState.discardTop) {
+          const top = unoState.discardTop;
+          if (isWildCard(top)) {
+            // Joker / +4 / +5★ : on met la COULEUR CHOISIE en fond
+            // + un liseré arc-en-ciel pour rappeler que c'est un Joker
+            discardEl.style.background = colorHex(unoState.currentColor);
+            discardEl.style.boxShadow =
+              `0 4px 10px rgba(0,0,0,0.2), inset 0 0 0 2px rgba(255,255,255,0.5), 0 0 0 3px rgba(255,255,255,0.9)`;
+            // On construit un contenu avec l'étoile + couleur
+            const label = cardLabel(top);
+            discardEl.innerHTML = `
+              <div style="display:flex;flex-direction:column;align-items:center;line-height:1;">
+                <span style="font-size:1.5rem;">${label}</span>
+                <span style="font-size:0.55rem;font-weight:800;letter-spacing:0.05em;margin-top:2px;opacity:0.9;">${unoState.currentColor.toUpperCase()}</span>
+              </div>
+            `;
+          } else {
+            discardEl.style.background = colorHex(unoState.currentColor);
+            discardEl.textContent = cardLabel(top);
+          }
+    
+          const discId = top.id || (top.val + top.color + top.type + unoState.currentColor);
+          if (window._lastDiscardId !== discId) {
+            window._lastDiscardId = discId;
+            animateDiscard();
+          }
         } else {
-          discardEl.style.background = colorHex(unoState.currentColor);
+          discardEl.style.background = "rgba(255,255,255,0.4)";
+          discardEl.textContent = "";
         }
-        discardEl.textContent = cardLabel(unoState.discardTop);
-  
-        const discId = unoState.discardTop.id || (unoState.discardTop.val + unoState.discardTop.color + unoState.discardTop.type);
-        if (window._lastDiscardId !== discId) {
-          window._lastDiscardId = discId;
-          animateDiscard();
-        }
-      } else {
-        discardEl.style.background = "rgba(255,255,255,0.4)";
-        discardEl.textContent = "";
+    
+        if (dirEl) dirEl.classList.toggle("reversed", unoState.direction === -1);
       }
-  
-      if (dirEl) dirEl.classList.toggle("reversed", unoState.direction === -1);
-    }
   
     function renderUnoStatus() {
       const msgEl = document.getElementById("uno-message");
@@ -646,14 +660,51 @@
     }
   
     function runUnoBotStep() {
-      if (!unoState || !isBotTurn(unoState)) return;
-      const botIdx = unoState.turn;
-      const bot = unoState.players[botIdx];
-  
-      if (unoState.pendingDraw > 0) {
+        if (!unoState || !isBotTurn(unoState)) return;
+        const botIdx = unoState.turn;
+        const bot = unoState.players[botIdx];
+    
+        // Cas 1 : cumul en cours (+2/+4/+5)
+        if (unoState.pendingDraw > 0) {
+          const playable = bot.hand.findIndex((c) =>
+            isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType)
+          );
+          if (playable !== -1) {
+            const card = bot.hand[playable];
+            bot.hand.splice(playable, 1);
+            unoState.discardTop = card;
+            if (isWildCard(card)) {
+              const colors = ["red", "yellow", "green", "blue"];
+              unoState.currentColor = colors[Math.floor(Math.random() * colors.length)];
+            } else {
+              unoState.currentColor = card.color;
+            }
+            if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
+            applyEffect(unoState, card, botIdx);
+            onAfterPlayCheckUno(botIdx);
+            showUnoBanner(`🤖 ${bot.name} cumule ! +${unoState.pendingDraw}`);
+            unoSyncState();
+            renderUnoGame();
+            return;
+          }
+          // Sinon : pioche tout et passe (selon type)
+          const count = unoState.pendingDraw;
+          const type = unoState.pendingDrawType;
+          drawCardsTo(unoState, botIdx, count);
+          unoState.pendingDraw = 0;
+          unoState.pendingDrawType = null;
+          advanceTurn(unoState, type === "heavy" ? 1 : 0);
+          showUnoBanner(`🤖 ${bot.name} pioche ${count} cartes`);
+          unoSyncState();
+          renderUnoGame();
+          return;
+        }
+    
+        // Cas 2 : tour normal → essaie de jouer une carte jouable
         const playable = bot.hand.findIndex((c) =>
-          isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType)
+          isCardPlayable(c, unoState.discardTop, unoState.currentColor, null)
         );
+    
         if (playable !== -1) {
           const card = bot.hand[playable];
           bot.hand.splice(playable, 1);
@@ -667,65 +718,47 @@
           if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
           applyEffect(unoState, card, botIdx);
           onAfterPlayCheckUno(botIdx);
-          showUnoBanner(`🤖 ${bot.name} cumule ! +${unoState.pendingDraw}`);
+          showUnoBanner(`🤖 ${bot.name} a joué un ${cardLabel(card)}`);
           unoSyncState();
           renderUnoGame();
           return;
         }
-        drawCardsTo(unoState, botIdx, unoState.pendingDraw);
-        const count = unoState.pendingDraw;
-        const type = unoState.pendingDrawType;
-        unoState.pendingDraw = 0;
-        unoState.pendingDrawType = null;
-        advanceTurn(unoState, type === "heavy" ? 1 : 0);
-        showUnoBanner(`🤖 ${bot.name} pioche ${count} cartes`);
-        unoSyncState();
-        renderUnoGame();
-        return;
-      }
-  
-      const playable = bot.hand.findIndex((c) =>
-        isCardPlayable(c, unoState.discardTop, unoState.currentColor, null)
-      );
-  
-      if (playable !== -1) {
-        const card = bot.hand[playable];
-        bot.hand.splice(playable, 1);
-        unoState.discardTop = card;
-        if (isWildCard(card)) {
-          const colors = ["red", "yellow", "green", "blue"];
-          unoState.currentColor = colors[Math.floor(Math.random() * colors.length)];
-        } else {
-          unoState.currentColor = card.color;
+    
+        // Aucune carte jouable → pioche UNE SEULE carte
+        if (unoState.deck.length === 0) {
+          advanceTurn(unoState, 0);
+          unoState.message = `${bot.name} passe (pioche vide)`;
+          unoSyncState();
+          renderUnoGame();
+          return;
         }
-        if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
-        applyEffect(unoState, card, botIdx);
-        onAfterPlayCheckUno(botIdx);
-        showUnoBanner(`🤖 ${bot.name} a joué un ${cardLabel(card)}`);
-        unoSyncState();
-        renderUnoGame();
-        return;
-      }
-  
-      let found = false;
-      let attempts = 0;
-      while (!found && unoState.deck.length > 0 && attempts < 10) {
         const card = unoState.deck.pop();
         bot.hand.push(card);
-        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) found = true;
-        attempts++;
+    
+        if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) {
+          // La carte piochée est jouable → le bot la joue immédiatement
+          const idx = bot.hand.length - 1;
+          const c2 = bot.hand[idx];
+          bot.hand.splice(idx, 1);
+          unoState.discardTop = c2;
+          if (isWildCard(c2)) {
+            const colors = ["red", "yellow", "green", "blue"];
+            unoState.currentColor = colors[Math.floor(Math.random() * colors.length)];
+          } else {
+            unoState.currentColor = c2.color;
+          }
+          if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
+          applyEffect(unoState, c2, botIdx);
+          onAfterPlayCheckUno(botIdx);
+          showUnoBanner(`🤖 ${bot.name} pioche et joue un ${cardLabel(c2)}`);
+        } else {
+          advanceTurn(unoState, 0);
+          unoState.message = `${bot.name} pioche et passe`;
+          showUnoBanner(`🤖 ${bot.name} pioche et passe`);
+        }
+        unoSyncState();
+        renderUnoGame();
       }
-      if (!found) {
-        advanceTurn(unoState, 0);
-        unoState.message = `${bot.name} a pioché et passe`;
-        showUnoBanner(`🤖 ${bot.name} pioche et passe`);
-      } else {
-        unoState.message = `${bot.name} a pioché`;
-        showUnoBanner(`🤖 ${bot.name} pioche une carte`);
-      }
-      unoSyncState();
-      renderUnoGame();
-    }
   
     /* ==========================================
        Z-UNO ! + CONTRE Z-UNO !
