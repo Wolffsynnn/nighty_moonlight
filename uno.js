@@ -194,24 +194,47 @@
       });
     }
   
-    function renderUnoHand() {
-      const handEl = document.getElementById("uno-my-hand");
-      if (!handEl || !unoState) return;
-      handEl.innerHTML = "";
-      const me = unoState.players[unoMyIndex];
-      const myTurn = unoState.turn === unoMyIndex && unoState.phase === "playing";
-  
-      me.hand.forEach((card, cardIdx) => {
-        const canPlay = myTurn && !unoState.pendingDrawn &&
-          isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType);
-        const el = buildUnoCardEl(card, {
-          extraClasses: ["uno-hand-card", canPlay ? "playable" : "disabled"],
-          clickable: canPlay,
-          onClick: () => onUnoPlayCard(cardIdx),
-        });
-        handEl.appendChild(el);
-      });
-    }
+    function onUnoDrawCard() {
+        if (!unoState || unoState.phase !== "playing") return;
+        const myTurn = unoState.turn === unoMyIndex;
+        if (!myTurn || unoState.pendingDrawn !== null) return;
+    
+        // Cumul en cours → on pioche tout et on passe (ou rejoue selon type)
+        if (unoState.pendingDraw > 0) {
+          drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
+          const type = unoState.pendingDrawType;
+          unoState.pendingDraw = 0;
+          unoState.pendingDrawType = null;
+          advanceTurn(unoState, type === "heavy" ? 1 : 0);
+          unoState.message = `Tu as pioché ${type === "heavy" ? "et passé ton tour" : ""}.`;
+          unoSyncState();
+          renderUnoGame();
+          return;
+        }
+    
+        // Pioche normale : pioche jusqu'à trouver une carte jouable
+        let foundPlayableIdx = -1;
+        let attempts = 0;
+        while (foundPlayableIdx === -1 && unoState.deck.length > 0 && attempts < 20) {
+          const card = unoState.deck.pop();
+          unoState.players[unoMyIndex].hand.push(card);
+          const idx = unoState.players[unoMyIndex].hand.length - 1;
+          if (isCardPlayable(card, unoState.discardTop, unoState.currentColor)) foundPlayableIdx = idx;
+          attempts++;
+        }
+    
+        if (foundPlayableIdx !== -1) {
+          unoState.pendingDrawn = foundPlayableIdx;
+          unoState.message = "Carte piochée : joue-la ou clique sur « Passer ».";
+        } else {
+          // Aucune carte jouable → tour passé automatiquement
+          unoState.pendingDrawn = null;
+          advanceTurn(unoState, 0);
+          unoState.message = "Aucune carte jouable : tour passé.";
+        }
+        unoSyncState();
+        renderUnoGame();
+      }
   
     function renderUnoCenter() {
       const deckEl = document.getElementById("uno-deck");
@@ -270,8 +293,28 @@
           instrEl.textContent = "👉 Clique sur une carte jouable (halo vert) ou sur la Pioche pour piocher.";
         }
       }
+      const btnPass = document.getElementById("btn-uno-pass");
+      if (btnPass) {
+        const showPass = unoState.phase === "playing" &&
+          unoState.turn === unoMyIndex &&
+          unoState.pendingDrawn !== null;
+        btnPass.classList.toggle("hidden", !showPass);
+      }
     }
   
+    function onUnoPassClick() {
+        if (!unoState || unoState.phase !== "playing") return;
+        const myTurn = unoState.turn === unoMyIndex;
+        if (!myTurn) return;
+        if (unoState.pendingDrawn === null) return; // pas en attente de décision
+    
+        unoState.pendingDrawn = null;
+        advanceTurn(unoState, 0);
+        unoState.message = "Tu passes ton tour.";
+        unoSyncState();
+        renderUnoGame();
+      }
+
     function renderUnoGame() {
       if (!unoState) return;
       document.getElementById("uno-my-name").textContent = unoState.players[unoMyIndex].name + " (Toi)";
@@ -804,6 +847,9 @@
       const btnLeave = document.getElementById("btn-leave-uno");
       if (btnLeave) btnLeave.addEventListener("click", exitUnoToLobby);
   
+      const btnPass = document.getElementById("btn-uno-pass");
+      if (btnPass) btnPass.addEventListener("click", onUnoPassClick);
+      
       const btnRules = document.getElementById("btn-uno-rules");
       const rulesModal = document.getElementById("uno-rules-modal");
       const btnCloseRules = document.getElementById("btn-close-uno-rules");
@@ -1164,7 +1210,7 @@
     createRoom: unoCreateRoom,
     joinRoom: unoJoinRoom,
   };
-  
+
     /* ==========================================
        EXPOSITION GLOBALE
     ========================================== */
