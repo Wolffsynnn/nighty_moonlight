@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="uno.css" />
 </head>
 <body>
 
@@ -187,6 +188,90 @@
         <span class="dock-label">Aide</span>
       </button>
     </nav>
+  </section>
+
+  <!-- ============ 4b. LOBBY Z-UNO ============ -->
+<section id="uno-lobby-screen" class="screen lobby-screen hidden">
+    <div id="uno-cards-bg" class="skyjo-cards-bg" aria-hidden="true"></div>
+  
+    <button id="btn-back-uno-lobby" class="back-btn" type="button" aria-label="Retour">
+      <svg viewBox="0 0 40 40" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+        <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+      </svg>
+    </button>
+  
+    <header class="lobby-header">
+      <div class="lobby-brand">ZERA</div>
+      <h2 class="lobby-game-title">Z-Uno</h2>
+      <p class="lobby-game-desc">Le classique des cartes colorées, version ZERA.</p>
+    </header>
+  
+    <main class="lobby-center">
+      <div class="buddy-wrapper">
+        <div class="buddy-sway">
+          <div id="uno-lobby-avatar" class="buddy-svg"></div>
+        </div>
+        <div class="buddy-shadow"></div>
+      </div>
+    </main>
+  
+    <nav class="lobby-dock" aria-label="Actions Z-Uno">
+      <button class="dock-btn" type="button" data-uno-action="create">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="5" width="19" height="25" rx="4" transform="rotate(-4 17 17)"/>
+            <path d="M17.5 12 C17.2 15, 17.8 18, 17.2 22"/>
+            <path d="M13.8 17.2 C17 17, 20 17.3, 22 16.9"/>
+          </svg>
+        </span>
+        <span class="dock-label">Créer une partie</span>
+      </button>
+  
+      <button class="dock-btn" type="button" data-uno-action="join">
+        <span class="dock-icon">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 8 C11 14, 11 22, 13 28"/>
+            <path d="M14 18 C19 17.5, 24 18.3, 28 17.8"/>
+            <path d="M23 13 C25 15, 27 17, 29 18 C27 19.3, 25 21, 23 23"/>
+          </svg>
+        </span>
+        <span class="dock-label">Rejoindre une partie</span>
+      </button>
+    </nav>
+  </section>
+  
+  <!-- ============ 5b. SALLE D'ATTENTE Z-UNO ============ -->
+  <section id="uno-waiting-screen" class="screen waiting-screen hidden">
+    <div class="waiting-top">
+      <button id="btn-leave-uno-room" class="back-btn" type="button" aria-label="Quitter la salle">
+        <svg viewBox="0 0 40 40" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
+  
+      <div class="waiting-room-info">
+        <div class="waiting-room-title-row">
+          <h2 id="uno-waiting-room-name" class="waiting-room-name">Salon</h2>
+          <span id="uno-waiting-room-type" class="type-badge">Fun</span>
+        </div>
+        <div id="uno-waiting-code-row" class="waiting-code-row">
+          <span class="waiting-code-label">Code :</span>
+          <span id="uno-waiting-room-code" class="waiting-code">UNO-0000</span>
+          <button id="btn-uno-copy-code" class="copy-btn" type="button">Copier</button>
+        </div>
+      </div>
+    </div>
+  
+    <div id="uno-waiting-slots" class="waiting-slots"></div>
+  
+    <div class="waiting-bottom">
+      <button id="btn-uno-launch-game" class="btn-pill hidden" type="button">Lancer la partie</button>
+      <div id="uno-waiting-host-note" class="waiting-host-note hidden">
+        En attente du lancement par l'hôte...
+      </div>
+    </div>
   </section>
 
   <!-- ============ 5. SALLE D'ATTENTE ============ -->
@@ -418,11 +503,107 @@
     </div>
   </section>
 
+<!-- ============ 8. PLATEAU DE JEU Z-UNO ============ -->
+<section id="uno-screen" class="screen uno-screen hidden">
+    <div class="uno-topbar">
+      <button id="btn-leave-uno" class="back-btn" type="button" aria-label="Quitter la partie">
+        <svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 8 C18 13, 13 17, 9 20 C13 23, 18 27, 23 32" />
+          <path d="M10 20.3 C17 19.8, 24 20.4, 32 19.8" />
+        </svg>
+      </button>
+      <div id="uno-status-bar" class="uno-status-bar">
+        <span id="uno-message" class="uno-message">Chargement...</span>
+      </div>
+      <button id="btn-uno-rules" class="rules-btn" type="button">📖 Règles</button>
+    </div>
+  
+    <div class="uno-table">
+      <!-- Adversaires (haut) -->
+      <div id="uno-opponents-zone" class="uno-opponents-zone"></div>
+  
+      <!-- Centre : Pioche + Défausse + Sens -->
+      <div class="uno-center-zone">
+        <div class="uno-center-pile">
+          <div class="pile-label">Pioche</div>
+          <div id="uno-deck" class="uno-card uno-deck-card" title="Piocher"></div>
+        </div>
+  
+        <div class="uno-direction-indicator" id="uno-direction">
+          <span class="dir-arrow">↻</span>
+        </div>
+  
+        <div class="uno-center-pile">
+          <div class="pile-label">Défausse</div>
+          <div id="uno-discard" class="uno-card uno-discard-card"></div>
+        </div>
+      </div>
+  
+      <!-- Bandeau d'instructions -->
+      <div id="uno-instructions" class="uno-instructions">Prépare-toi...</div>
+  
+      <!-- Ma main (bas) -->
+      <div id="uno-player-zone" class="uno-player-zone">
+        <div class="zone-header">
+          <span id="uno-my-name" class="zone-name">Toi</span>
+          <span id="uno-my-turn-pill" class="turn-pill my-pill hidden">▶ À toi de jouer !</span>
+          <span id="uno-my-score" class="zone-score">0 pts</span>
+        </div>
+        <div id="uno-my-hand" class="uno-my-hand"></div>
+      </div>
+    </div>
+  
+    <!-- Bouton Z-Uno (apparaît quand il reste 1 carte) -->
+    <button id="btn-say-uno" class="uno-say-btn hidden" type="button">Z-Uno !</button>
+  
+    <!-- Overlay choix de couleur (Joker / +4) -->
+    <div id="uno-color-overlay" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-card-small">
+        <h3 class="modal-title">Choisis une couleur</h3>
+        <div class="uno-color-picker">
+          <button type="button" class="uno-color-choice" data-color="red" style="background:#f56565"></button>
+          <button type="button" class="uno-color-choice" data-color="yellow" style="background:#ecc94b"></button>
+          <button type="button" class="uno-color-choice" data-color="green" style="background:#68d391"></button>
+          <button type="button" class="uno-color-choice" data-color="blue" style="background:#63b3ed"></button>
+        </div>
+      </div>
+    </div>
+  
+    <!-- Overlay fin de manche / fin de partie -->
+    <div id="uno-round-overlay" class="modal-overlay hidden">
+      <div class="modal-card modal-card-small">
+        <h3 id="uno-overlay-title" class="modal-title">Fin de la manche</h3>
+        <div id="uno-overlay-content" class="round-overlay-content"></div>
+        <button id="btn-uno-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
+      </div>
+    </div>
+  
+    <!-- Modale Règles -->
+    <div id="uno-rules-modal" class="modal-overlay modal-overlay-top hidden">
+      <div class="modal-card">
+        <button class="modal-close" id="btn-close-uno-rules" type="button">✕</button>
+        <h3 class="modal-title">Règles de Z-Uno</h3>
+        <div class="rules-text">
+          <p><b>But :</b> être le premier à ne plus avoir de cartes.</p>
+          <p><b>1.</b> Chaque joueur commence avec 7 cartes.</p>
+          <p><b>2.</b> À ton tour, pose une carte qui correspond à la couleur ou au chiffre de la défausse (ou un Joker).</p>
+          <p><b>3.</b> Si tu ne peux pas jouer, pioche jusqu'à pouvoir jouer.</p>
+          <p><b>4.</b> +2 / +4 / +5 : le joueur suivant pioche (sauf cumul possible).</p>
+          <p><b>5.</b> Inversion : change le sens du jeu (passe ton tour en 2 joueurs).</p>
+          <p><b>6.</b> Passe : le joueur suivant saute son tour.</p>
+          <p><b>7.</b> Quand il te reste 1 carte, crie <b>Z-Uno !</b> (bouton à l'écran) sinon un adversaire peut te contrer (+2 cartes).</p>
+          <p><b>8.</b> Fin de manche : le premier sans cartes marque les points des cartes restantes des adversaires. Premier à 500 pts gagne.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="avatar.js"></script>
   <script src="script.js"></script>
   <script src="game.js"></script>
+  <script src="uno.js"></script>
 </body>
 </html>

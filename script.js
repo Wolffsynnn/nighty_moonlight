@@ -357,6 +357,17 @@ function initApp() {
         btnPlay.textContent = oldLabel;
       }
     });
+      // ===== Exposer les modales pour Z-Uno =====
+      window.openUnoCreateModal = () => {
+        window.unoModalContext = "uno";
+        openModal(modalCreate);
+      };
+      window.openUnoJoinModal = () => {
+        window.unoModalContext = "uno";
+        renderJoinList("public");
+        openModal(modalJoin);
+      };
+  window.unoModalContext = "skyjo"; // sera mis à "uno" quand on ouvre depuis Z-Uno
   }
 
   /* CARROUSEL */
@@ -440,8 +451,8 @@ function initApp() {
       const game = card.dataset.game;
       if (game === "soon") {
         showToast("~ De nouveaux jeux arrivent très bientôt ! ✨");
-      } else if (game === "uno") {
-        showToast("Lancement de Z-Uno... (à venir)");
+    } else if (game === "uno") {
+        if (window.openUnoLobby) window.openUnoLobby();
       } else if (game === "skyjo") {
         selectScreen.classList.add("hidden");
         lobbyScreen.classList.remove("hidden");
@@ -781,7 +792,15 @@ function initApp() {
         showToast("Supabase non chargé");
         return;
       }
-
+      // Si on vient du lobby Z-Uno, on crée une partie Uno
+      if (window.unoModalContext === "uno" && window.UnoLobby) {
+        const roomNameInput = document.getElementById("create-room-name");
+        const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${window.playerPseudo || "Joueur"}`;
+        closeModal(modalCreate);
+        if (roomNameInput) roomNameInput.value = "";
+        await window.UnoLobby.createRoom(createVisibility, createHumans + createBots, createBots, name, createType);
+        return;
+      }
       const roomNameInput = document.getElementById("create-room-name");
       const hostName = window.playerPseudo || "Joueur";
       const name = (roomNameInput && roomNameInput.value.trim()) || `Salon de ${hostName}`;
@@ -862,6 +881,7 @@ function initApp() {
       if (roomNameInput) roomNameInput.value = "";
 
       openWaitingRoom(newRoom, true);
+      window.unoModalContext = "skyjo";
     });
   }
 
@@ -919,7 +939,17 @@ function initApp() {
         <button class="room-join-btn" type="button">Rejoindre</button>
       `;
 
-      item.querySelector(".room-join-btn").addEventListener("click", () => {
+      item.querySelector(".room-join-btn").addEventListener("click", async () => {
+        if (window.unoModalContext === "uno" && window.UnoLobby) {
+          if (room.players.length >= room.max_players) {
+            showToast("Ce salon est complet !");
+            return;
+          }
+          closeModal(modalJoin);
+          await window.UnoLobby.joinRoom(room);
+          return;
+        }
+
         if (room.players.length >= room.max_players) {
           showToast("Ce salon est complet !");
           return;
@@ -938,9 +968,8 @@ function initApp() {
           joinRoom(room);
         }
       });
-
-      joinRoomList.appendChild(item);
-    });
+    }
+    )
   }
 
   /* CODE PRIVE */
