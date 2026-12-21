@@ -210,12 +210,11 @@
     </div>
   </section>
 
-  <!-- MODALE CRÉER (commune) -->
+  <!-- MODALE CRÉER -->
   <div id="modal-create" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close" data-close-modal="modal-create" type="button" aria-label="Fermer">✕</button>
       <h3 class="modal-title">Créer une partie</h3>
-
       <div class="form-group">
         <label class="form-label">Visibilité</label>
         <div class="segmented" id="create-visibility">
@@ -223,7 +222,6 @@
           <button type="button" class="seg-btn" data-value="private">Privé</button>
         </div>
       </div>
-
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Joueurs</label>
@@ -243,7 +241,6 @@
         </div>
       </div>
       <div class="form-hint" id="create-players-hint">2 joueurs + 0 bot · 2/4 places</div>
-
       <div class="form-group" id="create-uno-mode-group" style="display:none;">
         <label class="form-label">Mode de jeu (Z-Uno)</label>
         <div class="segmented" id="create-uno-mode">
@@ -251,12 +248,10 @@
           <button type="button" class="seg-btn" data-value="team">Équipe (2v2)</button>
         </div>
       </div>
-
       <div class="form-group">
         <label class="form-label">Nom du salon</label>
         <input id="create-room-name" class="text-input" type="text" maxlength="24" placeholder="Ex : La table du soir" />
       </div>
-
       <div class="form-group">
         <label class="form-label">Type de partie</label>
         <div class="segmented" id="create-type">
@@ -264,48 +259,22 @@
           <button type="button" class="seg-btn" data-value="Sérieux">Sérieux</button>
         </div>
       </div>
-
       <button id="btn-confirm-create" class="btn-pill modal-submit" type="button">Créer la partie</button>
     </div>
   </div>
 
-  <!-- MODALE PERSONNALISATION RÈGLES Z-UNO -->
+  <!-- MODALE RÈGLES Z-UNO -->
   <div id="modal-uno-rules" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close" data-close-modal="modal-uno-rules" type="button" aria-label="Fermer">✕</button>
       <h3 class="modal-title">Règles personnalisées</h3>
-
       <div class="uno-rules-list">
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-cumul" />
-          <span class="uno-rule-label">Cumul des +2 / +4 / +5</span>
-        </label>
-
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-drawUntilPlayable" />
-          <span class="uno-rule-label">Piocher jusqu'à pouvoir jouer</span>
-        </label>
-
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-cumulMix" />
-          <span class="uno-rule-label">Cumul mixte (+2 → +4 → +5)</span>
-        </label>
-
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-noSpecialFinish" />
-          <span class="uno-rule-label">Interdiction de finir sur une carte spéciale</span>
-        </label>
-
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-sevenZero" />
-          <span class="uno-rule-label">Règle du 7-0 (échanger / passer les mains)</span>
-        </label>
-
-        <label class="uno-rule-toggle">
-          <input type="checkbox" id="rule-doubleDraw" />
-          <span class="uno-rule-label">Double pioche (2 cartes au lieu d'1)</span>
-        </label>
-
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-cumul" /><span class="uno-rule-label">Cumul des +2 / +4 / +5</span></label>
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-drawUntilPlayable" /><span class="uno-rule-label">Piocher jusqu'à pouvoir jouer</span></label>
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-cumulMix" /><span class="uno-rule-label">Cumul mixte (+2 → +4 → +5)</span></label>
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-noSpecialFinish" /><span class="uno-rule-label">Interdiction de finir sur une carte spéciale</span></label>
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-sevenZero" /><span class="uno-rule-label">Règle du 7-0 (échanger / passer les mains)</span></label>
+        <label class="uno-rule-toggle"><input type="checkbox" id="rule-doubleDraw" /><span class="uno-rule-label">Double pioche (2 cartes au lieu d'1)</span></label>
         <div class="uno-rule-score">
           <label class="form-label">Score final</label>
           <div class="segmented" id="rule-score">
@@ -316,7 +285,6 @@
           </div>
         </div>
       </div>
-
       <button id="btn-confirm-uno-rules" class="btn-pill modal-submit" type="button">Valider</button>
     </div>
   </div>
@@ -344,6 +312,18 @@
       <div class="modal-actions-row">
         <button id="btn-cancel-private-code" class="btn-secondary" type="button">Annuler</button>
         <button id="btn-validate-private-code" class="btn-pill btn-small" type="button">Valider</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CHOIX CIBLE 7 -->
+  <div id="modal-seven-target" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-small">
+      <h3 class="modal-title">Tu as joué un 7 !</h3>
+      <p class="seven-desc">Avec qui veux-tu échanger ta main ?</p>
+      <div id="seven-target-list" class="seven-target-list"></div>
+      <div class="modal-actions-row">
+        <button id="btn-cancel-seven" class="btn-secondary" type="button">Annuler</button>
       </div>
     </div>
   </div>
@@ -450,23 +430,34 @@
       </div>
       <button id="btn-uno-rules" class="rules-btn" type="button">📖 Règles</button>
     </div>
-    <div class="uno-table">
+
+    <div class="uno-table" id="uno-table">
+      <!-- Mode Solo : adversaires en haut -->
       <div id="uno-opponents-zone" class="uno-opponents-zone"></div>
-      <div class="uno-center-zone">
-        <div class="uno-center-pile">
-          <div class="pile-label">Pioche</div>
-          <div id="uno-deck" class="uno-card uno-deck-card" title="Piocher"></div>
+
+      <!-- Mode Équipe : carré autour du plateau -->
+      <div id="uno-team-top" class="uno-team-top hidden"></div>
+      <div class="uno-mid-row">
+        <div id="uno-team-left" class="uno-team-side hidden"></div>
+        <div class="uno-center-zone">
+          <div class="uno-center-pile">
+            <div class="pile-label">Pioche</div>
+            <div id="uno-deck" class="uno-card uno-deck-card" title="Piocher"></div>
+          </div>
+          <div class="uno-direction-indicator" id="uno-direction">
+            <span class="dir-arrow">↻</span>
+          </div>
+          <div class="uno-center-pile">
+            <div class="pile-label">Défausse</div>
+            <div id="uno-discard" class="uno-card uno-discard-card"></div>
+          </div>
+          <button id="btn-uno-pass" class="btn-secondary hidden" type="button">Passer</button>
         </div>
-        <div class="uno-direction-indicator" id="uno-direction">
-          <span class="dir-arrow">↻</span>
-        </div>
-        <div class="uno-center-pile">
-          <div class="pile-label">Défausse</div>
-          <div id="uno-discard" class="uno-card uno-discard-card"></div>
-        </div>
-        <button id="btn-uno-pass" class="btn-secondary hidden" type="button">Passer</button>
+        <div id="uno-team-right" class="uno-team-side hidden"></div>
       </div>
+
       <div id="uno-instructions" class="uno-instructions">Prépare-toi...</div>
+
       <div id="uno-player-zone" class="uno-player-zone">
         <div class="zone-header">
           <span id="uno-my-name" class="zone-name">Toi</span>
@@ -476,7 +467,9 @@
         <div id="uno-my-hand" class="uno-my-hand"></div>
       </div>
     </div>
+
     <button id="btn-say-uno" class="uno-say-btn hidden" type="button">Z-Uno !</button>
+
     <div id="uno-color-overlay" class="modal-overlay modal-overlay-top hidden" role="dialog" aria-modal="true">
       <div class="modal-card modal-card-small">
         <h3 class="modal-title">Choisis une couleur</h3>
@@ -488,6 +481,7 @@
         </div>
       </div>
     </div>
+
     <div id="uno-round-overlay" class="modal-overlay hidden">
       <div class="modal-card modal-card-small">
         <h3 id="uno-overlay-title" class="modal-title">Fin de la manche</h3>
@@ -495,6 +489,7 @@
         <button id="btn-uno-next-round" class="btn-pill btn-small" type="button">Manche suivante</button>
       </div>
     </div>
+
     <div id="uno-rules-modal" class="modal-overlay modal-overlay-top hidden">
       <div class="modal-card">
         <button class="modal-close" id="btn-close-uno-rules" type="button">✕</button>

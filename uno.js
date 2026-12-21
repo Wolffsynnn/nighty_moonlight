@@ -1,14 +1,14 @@
 /* ==========================================
-   Z-UNO — Complet : Solo + Équipe + Règles actives
+   Z-UNO — Complet
+   A: Disposition en carré (Équipe)
+   B: Choix du coéquipier par l'hôte
+   C: Choix manuel de la cible du 7
 ========================================== */
 (function () {
     const UNO_COLORS = ["red", "yellow", "green", "blue"];
     const UNO_COLOR_HEX = { red: "#f56565", yellow: "#ecc94b", green: "#68d391", blue: "#63b3ed", wild: "#2d3748" };
     const BOT_NAMES = ["Bot Moonlight", "Bot Moon", "Bot Sun", "Bot Hira", "Bot Luna"];
   
-    /* ==========================================
-       DECK & ÉTAT INITIAL
-    ========================================== */
     function buildUnoDeck() {
       const deck = []; let id = 0;
       const push = (color, type, value) => deck.push({ id: id++, color, type, value });
@@ -31,7 +31,6 @@
       return card && (card.type === "skip" || card.type === "reverse" || card.type === "draw2" || card.type === "wild" || card.type === "wild4" || card.type === "draw5" || card.type === "wild_draw5");
     }
   
-    // Règle de jouabilité (avec cumul configurable)
     function isCardPlayable(card, topCard, currentColor, pendingDrawType = null, rules = null) {
       if (!card || !topCard) return false;
       const cumulEnabled = rules ? !!rules.cumul : true;
@@ -49,7 +48,6 @@
       return false;
     }
   
-    // Interdiction de finir sur carte spéciale
     function violatesNoSpecialFinish(card, handLength, rules) {
       if (!rules || !rules.noSpecialFinish) return false;
       return handLength === 1 && isSpecialCard(card);
@@ -88,9 +86,7 @@
       };
     }
   
-    /* ==========================================
-       ÉTAT GLOBAL
-    ========================================== */
+    /* ÉTAT GLOBAL */
     let unoState = null;
     let unoMyIndex = 0;
     let unoBotTimer = null;
@@ -103,9 +99,7 @@
     let unoIsHost = false;
     let unoWaitingChannel = null;
   
-    /* ==========================================
-       RENDU
-    ========================================== */
+    /* RENDU */
     function colorHex(color) { return UNO_COLOR_HEX[color] || "#2d3748"; }
   
     function cardLabel(card) {
@@ -138,25 +132,79 @@
       }
     }
   
+    function buildOpponentCardHtml(p, idx, isAlly) {
+      const maxVisible = Math.min(p.hand.length, 10);
+      let miniCardsHtml = "";
+      for (let i = 0; i < maxVisible; i++) miniCardsHtml += `<div class="opp-card-back"></div>`;
+      if (p.hand.length > 10) miniCardsHtml += `<div class="opp-card-more">+${p.hand.length - 10}</div>`;
+      const activeClass = unoState.turn === idx ? " active-turn" : "";
+      const allyClass = isAlly ? " is-ally" : "";
+      return `
+        <div class="uno-opponent-name">${escapeHtml(p.name)}${p.isBot ? " 🤖" : ""}${isAlly ? " 💚" : ""}</div>
+        <div class="opp-hand-preview">${miniCardsHtml}</div>
+        <div class="uno-opponent-cards">${p.hand.length} carte${p.hand.length > 1 ? "s" : ""}</div>
+      `;
+    }
+  
     function renderUnoOpponents() {
-      const zone = document.getElementById("uno-opponents-zone");
-      if (!zone || !unoState) return;
-      zone.innerHTML = "";
-      unoState.players.forEach((p, idx) => {
-        if (idx === unoMyIndex) return;
-        const card = document.createElement("div");
-        card.className = "uno-opponent" + (unoState.turn === idx ? " active-turn" : "");
-        const maxVisible = Math.min(p.hand.length, 10);
-        let miniCardsHtml = "";
-        for (let i = 0; i < maxVisible; i++) miniCardsHtml += `<div class="opp-card-back"></div>`;
-        if (p.hand.length > 10) miniCardsHtml += `<div class="opp-card-more">+${p.hand.length - 10}</div>`;
-        card.innerHTML = `
-          <div class="uno-opponent-name">${escapeHtml(p.name)}${p.isBot ? " 🤖" : ""}</div>
-          <div class="opp-hand-preview">${miniCardsHtml}</div>
-          <div class="uno-opponent-cards">${p.hand.length} carte${p.hand.length > 1 ? "s" : ""}</div>
-        `;
-        zone.appendChild(card);
-      });
+      const soloZone = document.getElementById("uno-opponents-zone");
+      const teamTop = document.getElementById("uno-team-top");
+      const teamLeft = document.getElementById("uno-team-left");
+      const teamRight = document.getElementById("uno-team-right");
+      const midRow = document.querySelector(".uno-mid-row");
+      const centerZone = document.querySelector(".uno-center-zone");
+  
+      if (!soloZone || !unoState) return;
+  
+      if (unoState.mode === "team" && unoState.players.length === 4) {
+        // Mode équipe : carré
+        soloZone.classList.add("hidden");
+        if (teamTop) teamTop.classList.remove("hidden");
+        if (teamLeft) teamLeft.classList.remove("hidden");
+        if (teamRight) teamRight.classList.remove("hidden");
+        // On cache la zone centrale dans mid-row et on la place au centre
+        if (centerZone && midRow) {
+          // Le center-zone est déjà dans mid-row dans le HTML
+        }
+  
+        const myTeam = unoState.players[unoMyIndex].team;
+        // Trouver les positions relatives à moi
+        // Joueur en face = (myIndex + 2) % 4
+        // Joueur à droite = (myIndex + direction * 1 + 4) % 4 (sens horaire)
+        // Joueur à gauche = (myIndex - direction * 1 + 4) % 4
+        const dir = unoState.direction || 1;
+        const n = unoState.players.length;
+        const topIdx = (unoMyIndex + 2 * dir + n * 2) % n;
+        const rightIdx = (unoMyIndex + 1 * dir + n) % n;
+        const leftIdx = (unoMyIndex - 1 * dir + n * 2) % n;
+  
+        const makeCard = (idx) => {
+          const p = unoState.players[idx];
+          if (!p) return "";
+          const card = document.createElement("div");
+          card.className = "uno-opponent" + (unoState.turn === idx ? " active-turn" : "") + (p.team === myTeam ? " is-ally" : "");
+          card.innerHTML = buildOpponentCardHtml(p, idx, p.team === myTeam);
+          return card.outerHTML;
+        };
+        teamTop.innerHTML = makeCard(topIdx);
+        teamLeft.innerHTML = makeCard(leftIdx);
+        teamRight.innerHTML = makeCard(rightIdx);
+      } else {
+        // Mode solo : tout en haut
+        soloZone.classList.remove("hidden");
+        if (teamTop) teamTop.classList.add("hidden");
+        if (teamLeft) teamLeft.classList.add("hidden");
+        if (teamRight) teamRight.classList.add("hidden");
+        soloZone.innerHTML = "";
+        const myTeam = unoState.players[unoMyIndex].team;
+        unoState.players.forEach((p, idx) => {
+          if (idx === unoMyIndex) return;
+          const card = document.createElement("div");
+          card.className = "uno-opponent" + (unoState.turn === idx ? " active-turn" : "") + (myTeam && p.team === myTeam ? " is-ally" : "");
+          card.innerHTML = buildOpponentCardHtml(p, idx, myTeam && p.team === myTeam);
+          soloZone.appendChild(card);
+        });
+      }
     }
   
     function renderUnoHand() {
@@ -275,9 +323,7 @@
       renderUnoRoundOverlay(); maybeShowSayUnoButton(); scheduleUnoBotIfNeeded();
     }
   
-    /* ==========================================
-       LOGIQUE DE JEU
-    ========================================== */
+    /* LOGIQUE */
     function nextPlayerIndex(state, fromIdx) { const n = state.players.length; return (fromIdx + state.direction + n) % n; }
     function advanceTurn(state, skipCount = 0) {
       let idx = state.turn; for (let i = 0; i <= skipCount; i++) idx = nextPlayerIndex(state, idx); state.turn = idx;
@@ -320,18 +366,22 @@
       state.message = `${state.players[winnerIdx].name} a gagné la manche !`;
     }
   
-    // --- Règle 7-0 ---
-    function applySevenZero(state, card, actorIdx) {
+    // --- 7-0 avec choix manuel de la cible ---
+    function applySevenZero(state, card, actorIdx, chosenTargetIdx = null) {
       if (!state.rules || !state.rules.sevenZero) return false;
       if (card.type !== "number") return false;
       if (card.value === 7) {
         const actor = state.players[actorIdx];
-        let targetIdx = -1; let minLen = Infinity;
-        state.players.forEach((p, i) => {
-          if (i === actorIdx) return;
-          if (p.hand.length < minLen) { minLen = p.hand.length; targetIdx = i; }
-        });
-        if (targetIdx !== -1) {
+        let targetIdx = chosenTargetIdx;
+        if (targetIdx === null || targetIdx === undefined || targetIdx === actorIdx) {
+          // fallback : plus petite main
+          let minLen = Infinity;
+          state.players.forEach((p, i) => {
+            if (i === actorIdx) return;
+            if (p.hand.length < minLen) { minLen = p.hand.length; targetIdx = i; }
+          });
+        }
+        if (targetIdx !== -1 && targetIdx !== null && targetIdx !== undefined) {
           const tmp = actor.hand;
           actor.hand = state.players[targetIdx].hand;
           state.players[targetIdx].hand = tmp;
@@ -354,10 +404,9 @@
       return false;
     }
   
-    function applyEffect(state, card, actorIdx) {
+    function applyEffect(state, card, actorIdx, sevenTargetIdx = null) {
       if (!isWildCard(card)) state.currentColor = card.color;
-      // 7-0 : si activé et carte = 7/0, on échange d'abord les mains
-      const sevenZeroApplied = applySevenZero(state, card, actorIdx);
+      const sevenZeroApplied = applySevenZero(state, card, actorIdx, sevenTargetIdx);
   
       switch (card.type) {
         case "skip": advanceTurn(state, 1); state.message = `${state.players[state.turn].name} est passé !`; break;
@@ -406,9 +455,40 @@
       }
     }
   
-    /* ==========================================
-       INTERACTIONS JOUEUR
-    ========================================== */
+    /* MODALE CHOIX CIBLE 7 */
+    let sevenTargetCallback = null;
+    function openSevenTargetPicker(choices, cb) {
+      const list = document.getElementById("seven-target-list");
+      const overlay = document.getElementById("modal-seven-target");
+      if (!list || !overlay) { cb(-1); return; }
+      list.innerHTML = "";
+      choices.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.className = "seven-target-btn";
+        btn.type = "button";
+        btn.textContent = `${c.name} (${c.handCount} carte${c.handCount > 1 ? "s" : ""})`;
+        btn.onclick = () => {
+          overlay.classList.add("hidden");
+          const cbRef = sevenTargetCallback;
+          sevenTargetCallback = null;
+          if (cbRef) cbRef(c.idx);
+        };
+        list.appendChild(btn);
+      });
+      sevenTargetCallback = cb;
+      overlay.classList.remove("hidden");
+    }
+  
+    function chooseSevenTargetForPlayer(actorIdx, cb) {
+      const choices = [];
+      unoState.players.forEach((p, i) => {
+        if (i === actorIdx) return;
+        choices.push({ idx: i, name: p.name, handCount: p.hand.length });
+      });
+      openSevenTargetPicker(choices, cb);
+    }
+  
+    /* INTERACTIONS */
     function onUnoPlayCard(cardIdx) {
       if (!unoState || unoState.phase !== "playing") return;
       const myTurn = unoState.turn === unoMyIndex; if (!myTurn) return;
@@ -416,6 +496,18 @@
       if (!card) return;
       if (!isCardPlayable(card, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, unoState.rules)) return;
       if (violatesNoSpecialFinish(card, me.hand.length, unoState.rules)) return;
+  
+      // 7-0 : si c'est un 7, on demande la cible
+      if (card.type === "number" && card.value === 7 && unoState.rules && unoState.rules.sevenZero) {
+        chooseSevenTargetForPlayer(unoMyIndex, (targetIdx) => {
+          me.hand.splice(cardIdx, 1); unoState.pendingDrawn = null; unoState.discardTop = card;
+          if (me.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
+          applyEffect(unoState, card, unoMyIndex, targetIdx); onAfterPlayCheckUno(unoMyIndex);
+          showUnoBanner(`🧑 Tu as joué un 7`);
+          unoSyncState(); renderUnoGame();
+        });
+        return;
+      }
   
       if (isWildCard(card)) {
         openUnoColorPicker((chosenColor) => {
@@ -438,7 +530,6 @@
       const myTurn = unoState.turn === unoMyIndex; if (!myTurn) return;
       if (unoState.pendingDrawn !== null && unoState.pendingDrawn !== false) return;
   
-      // Cumul
       if (unoState.pendingDraw > 0) {
         drawCardsTo(unoState, unoMyIndex, unoState.pendingDraw);
         const count = unoState.pendingDraw; const type = unoState.pendingDrawType;
@@ -450,7 +541,6 @@
       }
       if (unoState.deck.length === 0) { unoState.message = "Pioche vide !"; renderUnoGame(); return; }
   
-      // Règle drawUntilPlayable / doubleDraw
       const rules = unoState.rules || {};
       let count = rules.doubleDraw ? 2 : 1;
       let foundPlayableIdx = -1;
@@ -502,9 +592,7 @@
       });
     });
   
-    /* ==========================================
-       BOT
-    ========================================== */
+    /* BOT */
     function isBotTurn(state) { return state.phase === "playing" && state.players[state.turn].isBot; }
     function scheduleUnoBotIfNeeded() {
       clearTimeout(unoBotTimer); if (!unoState || !isBotTurn(unoState)) return;
@@ -517,7 +605,6 @@
       const botIdx = unoState.turn; const bot = unoState.players[botIdx];
       const rules = unoState.rules || {};
   
-      // Cumul
       if (unoState.pendingDraw > 0) {
         const playable = bot.hand.findIndex((c) => isCardPlayable(c, unoState.discardTop, unoState.currentColor, unoState.pendingDrawType, rules));
         if (playable !== -1) {
@@ -534,7 +621,6 @@
         showUnoBanner(`🤖 ${bot.name} pioche ${count} cartes`); unoSyncState(); renderUnoGame(); return;
       }
   
-      // Cherche une carte jouable (respecte noSpecialFinish)
       let playable = -1;
       for (let i = 0; i < bot.hand.length; i++) {
         const c = bot.hand[i];
@@ -548,11 +634,20 @@
         if (isWildCard(card)) { const colors = ["red", "yellow", "green", "blue"]; unoState.currentColor = colors[Math.floor(Math.random() * colors.length)]; }
         else unoState.currentColor = card.color;
         if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
-        applyEffect(unoState, card, botIdx); onAfterPlayCheckUno(botIdx);
+        // Bot : 7-0 → il choisit automatiquement la plus petite main (ou au hasard)
+        let sevenTarget = null;
+        if (card.type === "number" && card.value === 7 && rules.sevenZero) {
+          let minLen = Infinity; let minIdx = -1;
+          unoState.players.forEach((p, i) => {
+            if (i === botIdx) return;
+            if (p.hand.length < minLen) { minLen = p.hand.length; minIdx = i; }
+          });
+          sevenTarget = minIdx;
+        }
+        applyEffect(unoState, card, botIdx, sevenTarget); onAfterPlayCheckUno(botIdx);
         showUnoBanner(`🤖 ${bot.name} a joué un ${cardLabel(card)}`); unoSyncState(); renderUnoGame(); return;
       }
   
-      // Pioche
       if (unoState.deck.length === 0) { advanceTurn(unoState, 0); unoState.message = `${bot.name} passe (pioche vide)`; unoSyncState(); renderUnoGame(); return; }
       let count = rules.doubleDraw ? 2 : 1;
       let foundIdx = -1;
@@ -576,7 +671,16 @@
         if (isWildCard(c2)) { const colors = ["red", "yellow", "green", "blue"]; unoState.currentColor = colors[Math.floor(Math.random() * colors.length)]; }
         else unoState.currentColor = c2.color;
         if (bot.hand.length === 0) { checkRoundEnd(unoState); unoSyncState(); renderUnoGame(); return; }
-        applyEffect(unoState, c2, botIdx); onAfterPlayCheckUno(botIdx);
+        let sevenTarget = null;
+        if (c2.type === "number" && c2.value === 7 && rules.sevenZero) {
+          let minLen = Infinity; let minIdx = -1;
+          unoState.players.forEach((p, i) => {
+            if (i === botIdx) return;
+            if (p.hand.length < minLen) { minLen = p.hand.length; minIdx = i; }
+          });
+          sevenTarget = minIdx;
+        }
+        applyEffect(unoState, c2, botIdx, sevenTarget); onAfterPlayCheckUno(botIdx);
         showUnoBanner(`🤖 ${bot.name} pioche et joue un ${cardLabel(c2)}`);
       } else {
         advanceTurn(unoState, 0); unoState.message = `${bot.name} pioche et passe`;
@@ -585,9 +689,7 @@
       unoSyncState(); renderUnoGame();
     }
   
-    /* ==========================================
-       Z-UNO / CONTRE Z-UNO
-    ========================================== */
+    /* Z-UNO */
     function clearUnoSayTimers() { clearTimeout(unoSayTimer); unoCounterTimers.forEach((t) => clearTimeout(t)); unoCounterTimers = []; }
     function maybeShowSayUnoButton() {
       const btn = document.getElementById("btn-say-uno"); if (!btn || !unoState) return;
@@ -658,9 +760,7 @@
     }
     function onAfterPlayCheckUno(actorIdx) { const actor = unoState.players[actorIdx]; if (actor.hand.length === 1) triggerUnoSituation(actorIdx); }
   
-    /* ==========================================
-       FIN DE MANCHE / PARTIE
-    ========================================== */
+    /* FIN DE MANCHE */
     function renderUnoRoundOverlay() {
       const overlay = document.getElementById("uno-round-overlay");
       const title = document.getElementById("uno-overlay-title");
@@ -720,9 +820,7 @@
       updateUnoLobbyAvatar();
     }
   
-    /* ==========================================
-       MULTI
-    ========================================== */
+    /* MULTI */
     function unoGenCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = "";
       for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
@@ -799,6 +897,7 @@
       if (lobby) lobby.classList.add("hidden"); if (screen) screen.classList.remove("hidden");
       unoWatchRoomForGameStart(room);
     }
+  
     async function unoRefreshWaitingPlayers() {
       if (!unoCurrentRoom || !window.supabaseClient) return;
       const { data, error } = await window.supabaseClient.from("room_players").select("*").eq("room_id", unoCurrentRoom.id).order("created_at", { ascending: true });
@@ -814,9 +913,13 @@
         .on("postgres_changes", { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${room.id}` },
           () => unoRefreshWaitingPlayers()).subscribe();
     }
+  
     function unoRenderWaitingSlots() {
       const slots = document.getElementById("uno-waiting-slots"); if (!slots || !unoCurrentRoom) return;
       slots.innerHTML = "";
+      const myPseudo = window.playerPseudo || "Joueur";
+      const isTeamMode = unoCurrentRoom.uno_mode === "team";
+  
       for (let i = 0; i < unoCurrentRoom.max_players; i++) {
         const p = (unoCurrentRoom.players || [])[i];
         if (!p) { const empty = document.createElement("div"); empty.className = "slot-card empty"; empty.textContent = "En attente d'un joueur..."; slots.appendChild(empty); continue; }
@@ -825,16 +928,53 @@
         let roleLabel = p.is_bot ? "Bot" : "Joueur"; let roleClass = p.is_bot ? "bot" : "";
         if (p.is_host) { roleLabel = "Hôte"; roleClass = "host"; }
         let teamBadge = "";
-        if (unoCurrentRoom.uno_mode === "team" && p.team) teamBadge = `<div class="slot-team">Équipe ${p.team}</div>`;
+        if (isTeamMode && p.team) teamBadge = `<div class="slot-team">Équipe ${p.team}</div>`;
+  
+        let allyBtn = "";
+        // Bouton "Dans mon équipe" (hôte uniquement, mode équipe, pas soi-même, pas déjà allié)
+        if (isTeamMode && unoIsHost && p.name !== myPseudo) {
+          const hostPlayer = (unoCurrentRoom.players || []).find((pp) => pp.name === myPseudo);
+          const hostTeam = hostPlayer?.team || "A";
+          if (p.team !== hostTeam) {
+            allyBtn = `<button class="slot-choose-ally-btn" type="button" data-player-id="${p.id || ""}" data-player-name="${escapeHtml(p.name)}">Dans mon équipe</button>`;
+          }
+        }
+  
         card.innerHTML = `
           <div class="slot-emoji">${p.is_bot ? "🤖" : "🧑"}</div>
           <div class="slot-buddy">${avatarSvg}</div>
           <div class="slot-name">${escapeHtml(p.name)}</div>
           <div class="slot-role ${roleClass}">${roleLabel}</div>
-          ${teamBadge}`;
+          ${teamBadge}
+          ${allyBtn}`;
         slots.appendChild(card);
       }
+  
+      // Bind des boutons "Dans mon équipe"
+      slots.querySelectorAll(".slot-choose-ally-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!unoCurrentRoom || !window.supabaseClient) return;
+          const targetName = btn.dataset.playerName;
+          const hostPseudo = window.playerPseudo || "Joueur";
+          const hostP = (unoCurrentRoom.players || []).find((pp) => pp.name === hostPseudo);
+          const hostTeam = hostP?.team || "A";
+          const otherTeam = hostTeam === "A" ? "B" : "A";
+          // On prend le joueur cible dans l'équipe de l'hôte, et son coéquipier actuel passe dans l'autre équipe
+          const targetP = (unoCurrentRoom.players || []).find((pp) => pp.name === targetName);
+          if (!targetP) return;
+          // Trouver un autre joueur qui était dans hostTeam (autre que l'hôte) pour l'échanger
+          const otherAlly = (unoCurrentRoom.players || []).find((pp) => pp.team === hostTeam && pp.name !== hostPseudo && pp.name !== targetName);
+          if (otherAlly) {
+            await window.supabaseClient.from("room_players").update({ team: hostTeam }).eq("room_id", unoCurrentRoom.id).eq("name", targetName);
+            await window.supabaseClient.from("room_players").update({ team: otherTeam }).eq("room_id", unoCurrentRoom.id).eq("name", otherAlly.name);
+          } else {
+            await window.supabaseClient.from("room_players").update({ team: hostTeam }).eq("room_id", unoCurrentRoom.id).eq("name", targetName);
+          }
+          await unoRefreshWaitingPlayers();
+        });
+      });
     }
+  
     function unoUpdateWaitingControls() {
       const btn = document.getElementById("btn-uno-launch-game"); const note = document.getElementById("uno-waiting-host-note");
       if (!btn || !note) return;
@@ -921,6 +1061,11 @@
       if (btnCloseRules && rulesModal) btnCloseRules.addEventListener("click", () => rulesModal.classList.add("hidden"));
       const btnSay = document.getElementById("btn-say-uno"); if (btnSay) btnSay.addEventListener("click", onSayUnoClick);
       const btnPass = document.getElementById("btn-uno-pass"); if (btnPass) btnPass.addEventListener("click", onUnoPassClick);
+      const btnCancelSeven = document.getElementById("btn-cancel-seven");
+      if (btnCancelSeven) btnCancelSeven.addEventListener("click", () => {
+        document.getElementById("modal-seven-target").classList.add("hidden");
+        sevenTargetCallback = null;
+      });
       const btnBack = document.getElementById("btn-back-uno-lobby");
       if (btnBack) btnBack.addEventListener("click", () => {
         document.getElementById("uno-lobby-screen").classList.add("hidden");

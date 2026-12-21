@@ -1,7 +1,6 @@
 /* ==========================================
    Z-UNO — PLATEAU DE JEU
 ========================================== */
-
 .uno-screen {
     flex-direction: column;
     justify-content: flex-start;
@@ -24,12 +23,7 @@
     flex-shrink: 0;
   }
   
-  .uno-topbar .back-btn {
-    top: 2px;
-    left: 0;
-    width: 38px;
-    height: 38px;
-  }
+  .uno-topbar .back-btn { top: 2px; left: 0; width: 38px; height: 38px; }
   
   .uno-status-bar {
     padding: 5px 14px;
@@ -50,6 +44,9 @@
     text-overflow: ellipsis;
   }
   
+  /* ==========================================
+     TABLEAU & DISPOSITION
+  ========================================== */
   .uno-table {
     flex: 1 1 auto;
     min-height: 0;
@@ -62,10 +59,7 @@
     gap: 4px;
   }
   
-  /* ==========================================
-     ADVERSAIRES (HAUT)
-  ========================================== */
-  
+  /* Solo : adversaires en haut */
   .uno-opponents-zone {
     width: 100%;
     display: flex;
@@ -76,6 +70,38 @@
     flex-shrink: 0;
   }
   
+  /* Équipe : carré */
+  .uno-team-top {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  
+  .uno-mid-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  
+  .uno-team-left, .uno-team-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  
+  .uno-mid-row .uno-center-zone {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  
+  /* Cartes adverses */
   .uno-opponent {
     display: flex;
     flex-direction: column;
@@ -91,6 +117,11 @@
   .uno-opponent.active-turn {
     border-color: #6ee7b7;
     background: rgba(209, 250, 229, 0.7);
+  }
+  
+  .uno-opponent.is-ally {
+    background: rgba(209, 250, 229, 0.45);
+    border-color: #a7f3d0;
   }
   
   .uno-opponent-name {
@@ -109,7 +140,6 @@
     color: #6486a8;
   }
   
-  /* Aperçu des cartes adverses */
   .opp-hand-preview {
     display: flex;
     flex-wrap: wrap;
@@ -137,15 +167,14 @@
   }
   
   /* ==========================================
-     ZONE CENTRALE : PIOCHE / DÉFAUSSE / SENS
+     ZONE CENTRALE
   ========================================== */
-  
   .uno-center-zone {
     width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(14px, 4vw, 26px);
+    gap: clamp(12px, 3vw, 24px);
     padding: 4px 0;
     flex-shrink: 0;
   }
@@ -165,9 +194,7 @@
     transition: transform 0.3s ease;
   }
   
-  .uno-direction-indicator.reversed {
-    transform: scaleX(-1);
-  }
+  .uno-direction-indicator.reversed { transform: scaleX(-1); }
   
   .uno-card {
     width: clamp(48px, 7vh, 62px);
@@ -186,9 +213,7 @@
     position: relative;
   }
   
-  .uno-card.back {
-    background: #2d3748;
-  }
+  .uno-card.back { background: #2d3748; }
   
   .uno-card.back::after {
     content: "Z";
@@ -200,19 +225,12 @@
     transform: rotate(-12deg);
   }
   
-  .uno-deck-card {
-    cursor: pointer;
-  }
-  
-  .uno-deck-card.disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
+  .uno-deck-card { cursor: pointer; }
+  .uno-deck-card.disabled { opacity: 0.55; cursor: default; }
   
   /* ==========================================
-     MA MAIN (BAS)
+     MA MAIN
   ========================================== */
-  
   .uno-player-zone {
     width: 100%;
     display: flex;
@@ -224,11 +242,11 @@
     background: rgba(255, 255, 255, 0.45);
     border: 2px solid transparent;
     flex-shrink: 0;
+    margin-top: auto;
+    min-height: 130px;
   }
   
-  .uno-player-zone.active-turn {
-    border-color: #6ee7b7;
-  }
+  .uno-player-zone.active-turn { border-color: #6ee7b7; }
   
   .uno-my-hand {
     display: flex;
@@ -241,10 +259,6 @@
     min-height: 100px;
     width: 100%;
   }
-  
-  /* ==========================================
-     INSTRUCTIONS
-  ========================================== */
   
   .uno-instructions {
     width: 100%;
@@ -262,9 +276,8 @@
   }
   
   /* ==========================================
-     BOUTON "Z-UNO !"
+     BOUTON Z-UNO
   ========================================== */
-  
   .uno-say-btn {
     position: fixed;
     bottom: 26vh;
@@ -285,25 +298,22 @@
     animation: unoBtnPop 0.4s ease, unoBtnPulse 1s ease-in-out 0.4s infinite alternate;
   }
   
-  .uno-say-btn.hidden {
-    display: none !important;
-  }
+  .uno-say-btn.hidden { display: none !important; }
   
   @keyframes unoBtnPop {
-    0%   { transform: translateX(-50%) scale(0.4); opacity: 0; }
-    60%  { transform: translateX(-50%) scale(1.12); opacity: 1; }
+    0% { transform: translateX(-50%) scale(0.4); opacity: 0; }
+    60% { transform: translateX(-50%) scale(1.12); opacity: 1; }
     100% { transform: translateX(-50%) scale(1); }
   }
   
   @keyframes unoBtnPulse {
     from { box-shadow: 0 10px 24px rgba(201, 74, 74, 0.4), 0 0 0 4px rgba(255, 255, 255, 0.85); }
-    to   { box-shadow: 0 14px 30px rgba(201, 74, 74, 0.55), 0 0 0 6px rgba(255, 255, 255, 0.95); }
+    to { box-shadow: 0 14px 30px rgba(201, 74, 74, 0.55), 0 0 0 6px rgba(255, 255, 255, 0.95); }
   }
   
   /* ==========================================
-     CHOIX DE COULEUR (JOKER)
+     CHOIX COULEUR
   ========================================== */
-  
   .uno-color-picker {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -321,14 +331,11 @@
     transition: transform 0.14s ease;
   }
   
-  .uno-color-choice:hover {
-    transform: scale(1.05);
-  }
+  .uno-color-choice:hover { transform: scale(1.05); }
   
   /* ==========================================
-     RÈGLES PERSONNALISÉES (MENU)
+     RÈGLES PERSONNALISÉES
   ========================================== */
-  
   .uno-rules-list {
     display: flex;
     flex-direction: column;
@@ -370,9 +377,8 @@
   }
   
   /* ==========================================
-     BANDEAU D'ACTION (comme Skyjo)
+     BANDEAU D'ACTION
   ========================================== */
-  
   #uno-action-banner {
     position: fixed;
     top: 54px;
@@ -400,10 +406,9 @@
   /* ==========================================
      ANIMATIONS
   ========================================== */
-  
   @keyframes unoDiscardPop {
-    0%   { transform: scale(0.5) rotate(-15deg); opacity: 0; }
-    60%  { transform: scale(1.15) rotate(5deg); opacity: 1; }
+    0% { transform: scale(0.5) rotate(-15deg); opacity: 0; }
+    60% { transform: scale(1.15) rotate(5deg); opacity: 1; }
     100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
   
@@ -423,7 +428,7 @@
   
   @keyframes unoOppPulse {
     0%, 100% { box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.55); }
-    50%      { box-shadow: 0 0 0 7px rgba(110, 231, 183, 0.2); }
+    50% { box-shadow: 0 0 0 7px rgba(110, 231, 183, 0.2); }
   }
   
   .uno-opponent.active-turn {
@@ -431,9 +436,8 @@
   }
   
   /* ==========================================
-     ANIMATION K-BOOM "Z-Uno !"
+     K-BOOM
   ========================================== */
-  
   .uno-kboom {
     position: fixed;
     top: 50%;
@@ -454,14 +458,8 @@
     transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   
-  .uno-kboom.show {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  
-  .uno-kboom.hidden {
-    display: none !important;
-  }
+  .uno-kboom.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .uno-kboom.hidden { display: none !important; }
   
   .uno-kboom .kboom-burst {
     font-size: 3.4rem;
@@ -470,7 +468,7 @@
   
   @keyframes kboomRotate {
     from { transform: rotate(-12deg) scale(1); }
-    to   { transform: rotate(12deg) scale(1.15); }
+    to { transform: rotate(12deg) scale(1.15); }
   }
   
   .uno-kboom .kboom-text {
@@ -489,9 +487,8 @@
   }
   
   /* ==========================================
-     BOUTON "CONTRE Z-UNO"
+     CONTRE Z-UNO
   ========================================== */
-  
   .uno-counter-btn {
     position: fixed;
     top: 90px;
@@ -511,19 +508,16 @@
     animation: unoCounterPop 0.3s ease, unoBtnPulse 1s ease-in-out 0.3s infinite alternate;
   }
   
-  .uno-counter-btn.hidden {
-    display: none !important;
-  }
+  .uno-counter-btn.hidden { display: none !important; }
   
   @keyframes unoCounterPop {
-    0%   { transform: translateX(-50%) scale(0.5); opacity: 0; }
+    0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
     100% { transform: translateX(-50%) scale(1); opacity: 1; }
   }
   
   /* ==========================================
-     MODE ÉQUIPE
+     ÉQUIPE / CHOIX COÉQUIPIER
   ========================================== */
-  
   .slot-team {
     font-size: 0.7rem;
     font-weight: 800;
@@ -533,21 +527,58 @@
     color: #2f4a66;
   }
   
-  /* ==========================================
-     FIX AFFICHAGE (main visible + plateau)
-  ========================================== */
-  
-  .uno-screen.hidden {
-    display: none !important;
+  .slot-choose-ally-btn {
+    margin-top: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: none;
+    background: #fde68a;
+    color: #7c5c00;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.7rem;
+    cursor: pointer;
   }
   
-  .uno-hand-card {
-    flex-shrink: 0;
+  .slot-choose-ally-btn:hover { background: #fcd34d; }
+  
+  /* Modale choix cible du 7 */
+  .seven-desc {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #5c7c9c;
+    margin-bottom: 6px;
   }
   
+  .seven-target-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  
+  .seven-target-btn {
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: none;
+    background: #eaf4ff;
+    color: #2f4a66;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(58, 90, 125, 0.14);
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  
+  .seven-target-btn:hover { background: #ffffff; transform: scale(1.03); }
+  
   /* ==========================================
-     BOUTON PASSER (zone centrale)
+     FIX AFFICHAGE
   ========================================== */
+  .uno-screen.hidden { display: none !important; }
+  .uno-hand-card { flex-shrink: 0; }
   
   .uno-center-zone #btn-uno-pass {
     padding: 10px 20px;
@@ -555,6 +586,4 @@
     white-space: nowrap;
   }
   
-  .uno-center-zone #btn-uno-pass.hidden {
-    display: none !important;
-  }
+  .uno-center-zone #btn-uno-pass.hidden { display: none !important; }
